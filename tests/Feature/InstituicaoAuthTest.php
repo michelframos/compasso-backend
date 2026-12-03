@@ -255,4 +255,118 @@ class InstituicaoAuthTest extends TestCase
             ->getJson('/_test/token-instituicao')
             ->assertForbidden();
     }
+
+    public function test_login_bloqueado_com_regularizacao_emite_token_restrito(): void
+    {
+        $user = $this->criarUsuarioComInstituicao('regularizar@test.com');
+        $instituicao = Instituicao::where('slug', 'default')->firstOrFail();
+        $instituicao->update([
+            'assinatura_status' => Instituicao::ASSINATURA_TRIALING,
+            'trial_ends_at' => now()->subDay(),
+            'codigo_ativacao' => null,
+            'ativada_em' => now(),
+        ]);
+
+        // Sem regularização: 403 como antes.
+        $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'tenant_slug' => 'default',
+        ])->assertForbidden()->assertJsonPath('code', 'subscription_inactive');
+
+        // Com regularização (admin): token restrito.
+        $response = $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'tenant_slug' => 'default',
+            'regularizacao' => true,
+        ])->assertOk()->assertJsonPath('regularizacao', true);
+
+        $tokenId = explode('|', $response->json('token'), 2)[0];
+        $token = PersonalAccessToken::find($tokenId);
+        $this->assertSame(['assinatura:regularizar'], $token->abilities);
+        $this->assertNotNull($token->expires_at);
+
+        $headers = ['X-Tenant-Slug' => 'default'];
+
+        // Endpoints da assinatura: permitidos.
+        $this->withToken($response->json('token'))
+            ->withHeaders($headers)
+            ->getJson('/api/assinatura/atual')
+            ->assertOk();
+
+        // Fora da allowlist: 403 token_restrito.
+        $this->withToken($response->json('token'))
+            ->withHeaders($headers)
+            ->getJson('/api/users')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'token_restrito');
+
+        $this->withToken($response->json('token'))
+            ->withHeaders($headers)
+            ->postJson('/api/assinatura/cancelar')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'token_restrito');
+
+        // Upgrade continua bloqueado enquanto a assinatura não estiver ativa.
+        $this->withToken($response->json('token'))
+            ->withHeaders($headers)
+            ->postJson('/api/assinatura/regularizar/upgrade')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'subscription_inactive');
+
+        // Assinatura ativa: upgrade emite token completo.
+        $instituicao->update(['assinatura_status' => Instituicao::ASSINATURA_ACTIVE]);
+
+        $upgrade = $this->withToken($response->json('token'))
+            ->withHeaders($headers)
+            ->postJson('/api/assinatura/regularizar/upgrade')
+            ->assertOk()
+            ->assertJsonPath('regularizacao', false);
+
+        $novoTokenId = explode('|', $upgrade->json('token'), 2)[0];
+        $this->assertSame(['*'], PersonalAccessToken::find($novoTokenId)->abilities);
+
+        $this->withToken($upgrade->json('token'))
+            ->withHeaders($headers)
+            ->getJson('/api/users')
+            ->assertOk();
+    }
+
+    public function test_login_bloqueado_com_regularizacao_nao_admin_continua_bloqueado(): void
+    {
+        $user = $this->criarUsuarioComInstituicao('regularizar-secretaria@test.com', 'secretaria');
+        $instituicao = Instituicao::where('slug', 'default')->firstOrFail();
+        $instituicao->update([
+            'assinatura_status' => Instituicao::ASSINATURA_CANCELED,
+            'codigo_ativacao' => null,
+            'ativada_em' => now(),
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'tenant_slug' => 'default',
+            'regularizacao' => true,
+        ])->assertForbidden()->assertJsonPath('code', 'subscription_canceled');
+    }
+
+    public function test_login_bloqueado_suspensa_nunca_emite_token_restrito(): void
+    {
+        $user = $this->criarUsuarioComInstituicao('regularizar-suspensa@test.com');
+        $instituicao = Instituicao::where('slug', 'default')->firstOrFail();
+        $instituicao->update([
+            'status' => Instituicao::STATUS_SUSPENSO,
+            'assinatura_status' => Instituicao::ASSINATURA_ACTIVE,
+            'codigo_ativacao' => null,
+            'ativada_em' => now(),
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'tenant_slug' => 'default',
+            'regularizacao' => true,
+        ])->assertForbidden()->assertJsonPath('code', 'institution_suspended');
+    }
 }

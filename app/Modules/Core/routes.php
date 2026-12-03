@@ -2,14 +2,20 @@
 
 use App\Modules\Core\Http\Controllers\AssinaturaController;
 use App\Modules\Core\Http\Controllers\AuthController;
+use App\Modules\Core\Http\Controllers\BillingAssinaturaController;
+use App\Modules\Core\Http\Controllers\ConfiguracaoCobrancaOnlineController;
 use App\Modules\Core\Http\Controllers\ConfiguracaoEmpresaController;
 use App\Modules\Core\Http\Controllers\InstituicaoController;
 use App\Modules\Core\Http\Controllers\PlatformConfigController;
+use App\Modules\Core\Http\Controllers\PlatformCupomAssinaturaController;
 use App\Modules\Core\Http\Controllers\PlatformConfiguracoesController;
 use App\Modules\Core\Http\Controllers\PlatformImpersonationController;
 use App\Modules\Core\Http\Controllers\PlatformInstituicaoController;
+use App\Modules\Core\Http\Controllers\PlatformInstituicaoSubcontaController;
 use App\Modules\Core\Http\Controllers\PlatformDepoimentoController;
+use App\Modules\Core\Http\Controllers\PlatformPerfilController;
 use App\Modules\Core\Http\Controllers\PlatformPlanoAssinaturaController;
+use App\Modules\Core\Http\Controllers\PlatformUsuarioController;
 use App\Modules\Core\Http\Controllers\PlatformSiteModuloController;
 use App\Modules\Core\Http\Controllers\PlatformSolicitacaoAssinaturaController;
 use App\Modules\Core\Http\Controllers\LocalidadeController;
@@ -79,6 +85,25 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('planos', [AssinaturaController::class, 'planos']);
             Route::get('solicitacao', [AssinaturaController::class, 'solicitacaoAtual']);
             Route::post('solicitar', [AssinaturaController::class, 'solicitar']);
+
+            Route::get('atual', [BillingAssinaturaController::class, 'atual']);
+            Route::get('pagamentos', [BillingAssinaturaController::class, 'pagamentos']);
+            Route::post('regularizar/upgrade', [BillingAssinaturaController::class, 'regularizarUpgrade']);
+            Route::post('cupom/validar', [BillingAssinaturaController::class, 'validarCupom'])
+                ->middleware('throttle:30,1');
+            Route::post('checkout', [BillingAssinaturaController::class, 'checkout']);
+            Route::get('checkout/{assinaturaCobranca}', [BillingAssinaturaController::class, 'showCheckout']);
+            Route::post('cancelar', [BillingAssinaturaController::class, 'cancelar']);
+            Route::post('mudar-plano/simular', [BillingAssinaturaController::class, 'simularMudancaPlano']);
+            Route::post('mudar-plano', [BillingAssinaturaController::class, 'mudarPlano']);
+            Route::get('subconta', [BillingAssinaturaController::class, 'subconta']);
+            Route::post('subconta', [BillingAssinaturaController::class, 'provisionarSubconta']);
+            Route::put('subconta/saque', [BillingAssinaturaController::class, 'atualizarSaque']);
+        });
+
+        Route::middleware('role:admin')->prefix('configuracao-cobranca-online')->group(function () {
+            Route::get('/', [ConfiguracaoCobrancaOnlineController::class, 'show']);
+            Route::put('/', [ConfiguracaoCobrancaOnlineController::class, 'atualizar']);
         });
 
         Route::middleware('role:admin')->prefix('instituicao/modulos')->group(function () {
@@ -105,24 +130,66 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('platform/stop-impersonation', [PlatformImpersonationController::class, 'stop']);
 
-    Route::middleware('super_admin')->prefix('platform')->group(function () {
+    Route::middleware(['super_admin', 'ensure.senha.atualizada'])->prefix('platform')->group(function () {
         Route::get('config', [PlatformConfigController::class, 'show']);
-        Route::get('configuracoes', [PlatformConfiguracoesController::class, 'show']);
-        Route::put('configuracoes', [PlatformConfiguracoesController::class, 'update']);
-        Route::get('instituicoes/{instituicao}/usuarios', [PlatformInstituicaoController::class, 'usuarios']);
-        Route::post('instituicoes/{instituicao}/impersonate', [PlatformInstituicaoController::class, 'impersonate']);
-        Route::apiResource('instituicoes', PlatformInstituicaoController::class)
-            ->parameters(['instituicoes' => 'instituicao']);
-        Route::apiResource('planos', PlatformPlanoAssinaturaController::class);
-        Route::post('depoimentos/{depoimento}/aprovar', [PlatformDepoimentoController::class, 'aprovar']);
-        Route::post('depoimentos/{depoimento}/ocultar', [PlatformDepoimentoController::class, 'ocultar']);
-        Route::apiResource('depoimentos', PlatformDepoimentoController::class);
-        Route::post('modulos/{modulo}/aprovar', [PlatformSiteModuloController::class, 'aprovar']);
-        Route::post('modulos/{modulo}/ocultar', [PlatformSiteModuloController::class, 'ocultar']);
-        Route::apiResource('modulos', PlatformSiteModuloController::class);
+        // Permissões por tela: platform.permissao:{tela}[,{permissao}] (método HTTP define a permissão quando omitida).
+        Route::get('configuracoes', [PlatformConfiguracoesController::class, 'show'])
+            ->middleware('platform.permissao:configuracoes,visualizar');
+        Route::put('configuracoes', [PlatformConfiguracoesController::class, 'update'])
+            ->middleware('platform.permissao:configuracoes,editar');
+        Route::post('configuracoes/billing/testar', [PlatformConfiguracoesController::class, 'testBilling'])
+            ->middleware('platform.permissao:configuracoes,editar');
 
-        Route::get('solicitacoes', [PlatformSolicitacaoAssinaturaController::class, 'index']);
-        Route::post('solicitacoes/{solicitacao}/aprovar', [PlatformSolicitacaoAssinaturaController::class, 'aprovar']);
-        Route::post('solicitacoes/{solicitacao}/rejeitar', [PlatformSolicitacaoAssinaturaController::class, 'rejeitar']);
+        Route::get('instituicoes/{instituicao}/usuarios', [PlatformInstituicaoController::class, 'usuarios'])
+            ->middleware('platform.permissao:instituicoes,visualizar');
+        Route::post('instituicoes/{instituicao}/impersonate', [PlatformInstituicaoController::class, 'impersonate'])
+            ->middleware('platform.permissao:instituicoes,editar');
+        Route::post('instituicoes/{instituicao}/subconta', [PlatformInstituicaoSubcontaController::class, 'store'])
+            ->middleware('platform.permissao:instituicoes,editar');
+        Route::apiResource('instituicoes', PlatformInstituicaoController::class)
+            ->parameters(['instituicoes' => 'instituicao'])
+            ->middleware('platform.permissao:instituicoes');
+
+        Route::apiResource('planos', PlatformPlanoAssinaturaController::class)
+            ->middleware('platform.permissao:planos');
+
+        Route::apiResource('cupons', PlatformCupomAssinaturaController::class)
+            ->parameters(['cupons' => 'cupom'])
+            ->middleware('platform.permissao:cupons');
+
+        Route::post('depoimentos/{depoimento}/aprovar', [PlatformDepoimentoController::class, 'aprovar'])
+            ->middleware('platform.permissao:depoimentos,editar');
+        Route::post('depoimentos/{depoimento}/ocultar', [PlatformDepoimentoController::class, 'ocultar'])
+            ->middleware('platform.permissao:depoimentos,editar');
+        Route::apiResource('depoimentos', PlatformDepoimentoController::class)
+            ->middleware('platform.permissao:depoimentos');
+
+        Route::post('modulos/{modulo}/aprovar', [PlatformSiteModuloController::class, 'aprovar'])
+            ->middleware('platform.permissao:modulos,editar');
+        Route::post('modulos/{modulo}/ocultar', [PlatformSiteModuloController::class, 'ocultar'])
+            ->middleware('platform.permissao:modulos,editar');
+        Route::apiResource('modulos', PlatformSiteModuloController::class)
+            ->middleware('platform.permissao:modulos');
+
+        Route::get('solicitacoes', [PlatformSolicitacaoAssinaturaController::class, 'index'])
+            ->middleware('platform.permissao:solicitacoes,visualizar');
+        Route::post('solicitacoes/{solicitacao}/aprovar', [PlatformSolicitacaoAssinaturaController::class, 'aprovar'])
+            ->middleware('platform.permissao:solicitacoes,editar');
+        Route::post('solicitacoes/{solicitacao}/rejeitar', [PlatformSolicitacaoAssinaturaController::class, 'rejeitar'])
+            ->middleware('platform.permissao:solicitacoes,editar');
+
+        // Usuários e perfis do painel
+        Route::get('perfis/telas', [PlatformPerfilController::class, 'telas'])
+            ->middleware('platform.permissao:perfis,visualizar');
+        Route::apiResource('perfis', PlatformPerfilController::class)
+            ->parameters(['perfis' => 'perfil'])
+            ->middleware('platform.permissao:perfis');
+
+        Route::post('usuarios/{usuario}/ativar', [PlatformUsuarioController::class, 'ativar'])
+            ->middleware('platform.permissao:usuarios,editar');
+        Route::post('usuarios/{usuario}/desativar', [PlatformUsuarioController::class, 'desativar'])
+            ->middleware('platform.permissao:usuarios,editar');
+        Route::apiResource('usuarios', PlatformUsuarioController::class)
+            ->middleware('platform.permissao:usuarios');
     });
 });

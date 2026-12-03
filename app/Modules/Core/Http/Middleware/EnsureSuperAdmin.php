@@ -19,6 +19,10 @@ class EnsureSuperAdmin
             return response()->json(['message' => 'Acesso restrito à plataforma.'], 403);
         }
 
+        if ($user->platform_ativo === false) {
+            return response()->json(['message' => 'Seu acesso ao painel está desativado.'], 403);
+        }
+
         return $next($request);
     }
 }

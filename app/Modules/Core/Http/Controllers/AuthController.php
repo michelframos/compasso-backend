@@ -74,6 +74,7 @@ class AuthController extends Controller
             $credentials['tenant_cnpj'] ?? null,
             $credentials['tenant_slug'] ?? null,
             $credentials['activation_code'] ?? null,
+            (bool) ($credentials['regularizacao'] ?? false),
         );
 
         if ($result === null) {
@@ -110,6 +111,7 @@ class AuthController extends Controller
             'token' => $result['token'],
             'tenant' => new InstituicaoResource($result['tenant']),
             'tenants' => InstituicaoResource::collection($result['tenants']),
+            'regularizacao' => (bool) ($result['regularizacao'] ?? false),
         ]);
     }
 

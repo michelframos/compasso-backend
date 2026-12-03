@@ -20,6 +20,7 @@ class LoginPlatformUserUseCase
         $superAdmin = User::query()
             ->where('email', $email)
             ->where('is_super_admin', true)
+            ->where('platform_ativo', true)
             ->get()
             ->first(fn (User $user): bool => Hash::check($password, $user->senha));
 

@@ -4,6 +4,7 @@ namespace App\Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SolicitacaoAssinatura extends Model
 {
@@ -18,6 +19,7 @@ class SolicitacaoAssinatura extends Model
     protected $fillable = [
         'id_instituicao',
         'id_plano_assinatura',
+        'id_cupom',
         'id_usuario',
         'status',
         'observacao',
@@ -40,6 +42,16 @@ class SolicitacaoAssinatura extends Model
     public function plano(): BelongsTo
     {
         return $this->belongsTo(PlanoAssinatura::class, 'id_plano_assinatura');
+    }
+
+    public function cupom(): BelongsTo
+    {
+        return $this->belongsTo(CupomAssinatura::class, 'id_cupom');
+    }
+
+    public function uso(): HasOne
+    {
+        return $this->hasOne(CupomAssinaturaUso::class, 'id_solicitacao');
     }
 
     public function usuario(): BelongsTo

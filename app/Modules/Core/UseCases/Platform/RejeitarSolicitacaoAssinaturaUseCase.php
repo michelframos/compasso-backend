@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\UseCases\Platform;
 
+use App\Modules\Core\Models\CupomAssinaturaUso;
 use App\Modules\Core\Models\SolicitacaoAssinatura;
 use App\Modules\Core\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,9 @@ class RejeitarSolicitacaoAssinaturaUseCase
 
         $solicitacao->save();
 
-        return $solicitacao->fresh(['plano', 'instituicao', 'usuario', 'aprovadoPor']);
+        // Solicitação rejeitada não consome o cupom: a escola pode usá-lo em uma nova solicitação.
+        CupomAssinaturaUso::query()->where('id_solicitacao', $solicitacao->id)->delete();
+
+        return $solicitacao->fresh(['plano', 'instituicao', 'usuario', 'aprovadoPor', 'cupom', 'uso']);
     }
 }
