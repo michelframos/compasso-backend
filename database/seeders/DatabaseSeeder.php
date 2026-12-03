@@ -37,6 +37,7 @@ class DatabaseSeeder extends Seeder
             ModuloSiteSeeder::class,
             DepoimentoSeeder::class,
             PlatformAdminSeeder::class,
+            PlatformPerfilSeeder::class,
             DemoTenantSeeder::class,
             EscolaMichelSeeder::class,
         ]);

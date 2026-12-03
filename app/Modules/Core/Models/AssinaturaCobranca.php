@@ -43,6 +43,14 @@ class AssinaturaCobranca extends Model
         self::STATUS_FAILED,
     ];
 
+    public const AJUSTE_PENDING = 'pending';
+
+    public const AJUSTE_PAID = 'paid';
+
+    public const AJUSTE_OVERDUE = 'overdue';
+
+    public const AJUSTE_CANCELED = 'canceled';
+
     public const METODOS = ['pix', 'credit_card', 'boleto'];
 
     public const CYCLE_MONTHLY = 'MONTHLY';
@@ -52,13 +60,22 @@ class AssinaturaCobranca extends Model
     protected $fillable = [
         'id_instituicao',
         'id_plano_assinatura',
+        'id_cupom',
         'gateway_subscription_uuid',
         'method',
         'cycle',
         'amount',
+        'valor_original',
+        'valor_desconto',
+        'desconto_ate',
         'status',
         'invoice_url',
         'next_due_date',
+        'cancela_em',
+        'ajuste_valor',
+        'ajuste_dias_credito',
+        'gateway_ajuste_payment_uuid',
+        'ajuste_status',
         'customer_email',
         'last_error',
     ];
@@ -67,8 +84,19 @@ class AssinaturaCobranca extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'valor_original' => 'decimal:2',
+            'valor_desconto' => 'decimal:2',
+            'desconto_ate' => 'date',
             'next_due_date' => 'date',
+            'cancela_em' => 'date',
+            'ajuste_valor' => 'decimal:2',
         ];
+    }
+
+    /** Cancelada no gateway, mas com acesso mantido até o fim do período pago. */
+    public function cancelamentoAgendado(): bool
+    {
+        return $this->cancela_em !== null && $this->isVigente();
     }
 
     public function instituicao(): BelongsTo
@@ -79,6 +107,11 @@ class AssinaturaCobranca extends Model
     public function plano(): BelongsTo
     {
         return $this->belongsTo(PlanoAssinatura::class, 'id_plano_assinatura');
+    }
+
+    public function cupom(): BelongsTo
+    {
+        return $this->belongsTo(CupomAssinatura::class, 'id_cupom');
     }
 
     public function isFinal(): bool

@@ -6,6 +6,7 @@ use App\Models\Aluno;
 use App\Models\Professor;
 use App\Models\Responsavel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -114,12 +115,58 @@ class User extends Authenticatable
         return (bool) $this->is_super_admin;
     }
 
+    public function platformPerfil(): BelongsTo
+    {
+        return $this->belongsTo(PlatformPerfil::class, 'id_platform_perfil');
+    }
+
+    /** Usuário do painel sem perfil tem acesso total. */
+    public function temAcessoTotalPlatform(): bool
+    {
+        return $this->isSuperAdmin() && $this->id_platform_perfil === null;
+    }
+
+    /**
+     * Verifica a permissão do usuário em uma tela do painel da plataforma.
+     */
+    public function podePlatform(string $tela, string $permissao): bool
+    {
+        if (! $this->isSuperAdmin()) {
+            return false;
+        }
+
+        if ($this->id_platform_perfil === null) {
+            return true;
+        }
+
+        return $this->platformPerfil?->permite($tela, $permissao) ?? false;
+    }
+
+    /**
+     * Mapa efetivo de permissões: '*' para acesso total, ou tela => permissões.
+     *
+     * @return string|array<string, list<string>>|null
+     */
+    public function platformPermissoes(): string|array|null
+    {
+        if (! $this->isSuperAdmin()) {
+            return null;
+        }
+
+        if ($this->id_platform_perfil === null) {
+            return '*';
+        }
+
+        return $this->platformPerfil?->permissoesEfetivas() ?? [];
+    }
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'senha' => 'hashed',
             'is_super_admin' => 'boolean',
+            'platform_ativo' => 'boolean',
             'deve_trocar_senha' => 'boolean',
         ];
     }

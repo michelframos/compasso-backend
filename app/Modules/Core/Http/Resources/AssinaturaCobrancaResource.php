@@ -14,8 +14,13 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'method', type: 'string', enum: ['pix', 'credit_card', 'boleto']),
         new OA\Property(property: 'cycle', type: 'string', example: 'MONTHLY'),
         new OA\Property(property: 'amount', type: 'number', format: 'float'),
+        new OA\Property(property: 'valor_original', type: 'number', format: 'float', nullable: true),
+        new OA\Property(property: 'valor_desconto', type: 'number', format: 'float', nullable: true),
+        new OA\Property(property: 'desconto_ate', type: 'string', format: 'date', nullable: true),
         new OA\Property(property: 'invoice_url', type: 'string', nullable: true),
         new OA\Property(property: 'next_due_date', type: 'string', format: 'date', nullable: true),
+        new OA\Property(property: 'cancela_em', type: 'string', format: 'date', nullable: true),
+        new OA\Property(property: 'cancelamento_agendado', type: 'boolean'),
         new OA\Property(property: 'last_error', type: 'string', nullable: true),
     ]
 )]
@@ -33,8 +38,26 @@ class AssinaturaCobrancaResource extends JsonResource
             'method' => $this->method,
             'cycle' => $this->cycle,
             'amount' => (float) $this->amount,
+            'valor_original' => $this->valor_original !== null ? (float) $this->valor_original : null,
+            'valor_desconto' => $this->valor_desconto !== null ? (float) $this->valor_desconto : null,
+            'desconto_ate' => $this->desconto_ate?->toDateString(),
+            'cupom' => $this->whenLoaded('cupom', fn () => $this->cupom === null ? null : [
+                'codigo' => $this->cupom->codigo,
+                'tipo' => $this->cupom->tipo,
+                'valor' => (float) $this->cupom->valor,
+                'duracao_meses' => $this->cupom->duracao_meses,
+            ]),
             'invoice_url' => $this->invoice_url,
             'next_due_date' => $this->next_due_date?->toDateString(),
+            'cancela_em' => $this->cancela_em?->toDateString(),
+            'cancelamento_agendado' => $this->cancelamentoAgendado(),
+            'ajuste' => $this->gateway_ajuste_payment_uuid === null && $this->ajuste_dias_credito === null
+                ? null
+                : [
+                    'valor' => $this->ajuste_valor !== null ? (float) $this->ajuste_valor : null,
+                    'dias_credito' => $this->ajuste_dias_credito,
+                    'status' => $this->ajuste_status,
+                ],
             'customer_email' => $this->customer_email,
             'last_error' => $this->last_error,
             'created_at' => $this->created_at?->toIso8601String(),

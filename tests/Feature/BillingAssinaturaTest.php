@@ -8,6 +8,7 @@ use App\Modules\Core\Models\AssinaturaCobranca;
 use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Models\InstituicaoUsuario;
 use App\Modules\Core\Models\PlanoAssinatura;
+use App\Modules\Core\Models\SolicitacaoAssinatura;
 use App\Modules\Core\Support\PlatformSettings;
 use Database\Seeders\PlanoAssinaturaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -824,5 +825,405 @@ class BillingAssinaturaTest extends TestCase
             ->assertJsonPath('ok', false);
 
         Http::assertNothingSent();
+    }
+
+    /**
+     * Escola com plano ativo e assinatura online paga, com próxima cobrança em $proximaCobranca.
+     *
+     * @param  array{instituicao: Instituicao, user: User, token: string}  $ctx
+     */
+    private function criarAssinaturaPaga(array $ctx, string $planoSlug, string $proximaCobranca, string $uuid = 'sub-old'): AssinaturaCobranca
+    {
+        $plano = PlanoAssinatura::query()->where('slug', $planoSlug)->firstOrFail();
+
+        $ctx['instituicao']->update([
+            'id_plano_assinatura' => $plano->id,
+            'assinatura_status' => Instituicao::ASSINATURA_ACTIVE,
+        ]);
+
+        return AssinaturaCobranca::query()->create([
+            'id_instituicao' => $ctx['instituicao']->id,
+            'id_plano_assinatura' => $plano->id,
+            'gateway_subscription_uuid' => $uuid,
+            'method' => 'pix',
+            'cycle' => 'MONTHLY',
+            'amount' => $plano->preco_mensal,
+            'status' => AssinaturaCobranca::STATUS_ACTIVE,
+            'next_due_date' => $proximaCobranca,
+            'customer_email' => $ctx['user']->email,
+        ]);
+    }
+
+    private function fakeGatewayTrocaDePlano(): void
+    {
+        Http::fake([
+            self::GATEWAY.'/api/v1/subscriptions/sub-old/cancel' => Http::response(['success' => true, 'data' => ['id' => 'sub-old', 'status' => 'canceled']], 202),
+            self::GATEWAY.'/api/v1/payments/pay-ajuste-1/cancel' => Http::response(['success' => true, 'data' => ['id' => 'pay-ajuste-1', 'status' => 'canceled']], 202),
+            self::GATEWAY.'/api/v1/payments' => Http::response(['success' => true, 'data' => ['id' => 'pay-ajuste-1', 'status' => 'pending']], 202),
+        ]);
+        $this->fakeGateway();
+    }
+
+    public function test_cancelar_assinatura_paga_mantem_acesso_ate_o_fim_do_periodo(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $proxima = now()->addDays(12)->toDateString();
+        $assinatura = $this->criarAssinaturaPaga($ctx, 'profissional', $proxima);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/cancelar')
+            ->assertOk()
+            ->assertJsonPath('data.status', AssinaturaCobranca::STATUS_ACTIVE)
+            ->assertJsonPath('data.cancela_em', $proxima)
+            ->assertJsonPath('data.cancelamento_agendado', true);
+
+        $this->assertSame(Instituicao::ASSINATURA_ACTIVE, $ctx['instituicao']->fresh()->assinatura_status);
+        $this->assertSame($proxima, $assinatura->fresh()->cancela_em->toDateString());
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+            && $r->url() === self::GATEWAY.'/api/v1/subscriptions/sub-old/cancel');
+
+        // Cancelar de novo é rejeitado, e contratar outro plano também.
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/cancelar')
+            ->assertUnprocessable();
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $this->planoId('basico'),
+                'method' => 'pix',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_plano_assinatura']);
+    }
+
+    public function test_job_encerra_assinatura_cancelada_depois_do_periodo_pago(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $assinatura = $this->criarAssinaturaPaga($ctx, 'profissional', now()->addDays(5)->toDateString());
+        $assinatura->update(['cancela_em' => now()->addDays(5)->toDateString()]);
+
+        // Antes da data: nada muda.
+        \App\Modules\Core\Jobs\EncerrarAssinaturasCanceladasJob::dispatchSync();
+        $this->assertSame(AssinaturaCobranca::STATUS_ACTIVE, $assinatura->fresh()->status);
+        $this->assertSame(Instituicao::ASSINATURA_ACTIVE, $ctx['instituicao']->fresh()->assinatura_status);
+
+        // Depois da data: assinatura e escola ficam canceladas.
+        $this->travelTo(now()->addDays(6));
+        \App\Modules\Core\Jobs\EncerrarAssinaturasCanceladasJob::dispatchSync();
+
+        $this->assertSame(AssinaturaCobranca::STATUS_CANCELED, $assinatura->fresh()->status);
+        $this->assertSame(Instituicao::ASSINATURA_CANCELED, $ctx['instituicao']->fresh()->assinatura_status);
+    }
+
+    public function test_sync_nao_cancela_assinatura_com_cancelamento_agendado(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        Http::fake([
+            self::GATEWAY.'/api/v1/subscriptions/sub-old*' => Http::response(['data' => ['id' => 'sub-old', 'status' => 'canceled', 'payments' => []]]),
+        ]);
+        $ctx = $this->criarInstituicaoComAdmin();
+        $assinatura = $this->criarAssinaturaPaga($ctx, 'profissional', now()->addDays(8)->toDateString());
+        $assinatura->update(['cancela_em' => now()->addDays(8)->toDateString()]);
+
+        app(\App\Modules\Core\UseCases\Assinatura\SyncAssinaturaCobrancaUseCase::class)->execute($assinatura);
+
+        $this->assertSame(AssinaturaCobranca::STATUS_ACTIVE, $assinatura->fresh()->status);
+        $this->assertSame(Instituicao::ASSINATURA_ACTIVE, $ctx['instituicao']->fresh()->assinatura_status);
+    }
+
+    public function test_cancelar_assinatura_em_atraso_e_imediato(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $assinatura = $this->criarAssinaturaPaga($ctx, 'profissional', now()->addDays(8)->toDateString());
+        $assinatura->update(['status' => AssinaturaCobranca::STATUS_PAST_DUE]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/cancelar')
+            ->assertOk()
+            ->assertJsonPath('data.status', AssinaturaCobranca::STATUS_CANCELED);
+
+        $this->assertSame(Instituicao::ASSINATURA_CANCELED, $ctx['instituicao']->fresh()->assinatura_status);
+    }
+
+    public function test_simula_upgrade_com_ajuste_proporcional(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 10:00:00'));
+        $ctx = $this->criarInstituicaoComAdmin();
+        $this->criarAssinaturaPaga($ctx, 'basico', '2026-12-25');
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano/simular', ['id_plano_assinatura' => $this->planoId('profissional')])
+            ->assertOk()
+            ->assertJsonPath('data.tipo', 'upgrade')
+            ->assertJsonPath('data.dias_ciclo', 30)
+            ->assertJsonPath('data.dias_restantes', 15)
+            ->assertJsonPath('data.ajuste', 50)
+            ->assertJsonPath('data.valor_cobrado', 50)
+            ->assertJsonPath('data.dias_credito', 0)
+            ->assertJsonPath('data.vencimento_ajuste', '2026-12-25')
+            ->assertJsonPath('data.proxima_cobranca', '2026-12-25');
+
+        $this->assertSame(0, AssinaturaCobranca::query()->where('gateway_subscription_uuid', self::SUB_UUID)->count());
+    }
+
+    public function test_mudar_para_plano_maior_troca_na_hora_e_cobra_ajuste_na_proxima_mensalidade(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 10:00:00'));
+        $ctx = $this->criarInstituicaoComAdmin();
+        $antiga = $this->criarAssinaturaPaga($ctx, 'basico', '2026-12-25');
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano', ['id_plano_assinatura' => $this->planoId('profissional')])
+            ->assertOk()
+            ->assertJsonPath('data.status', AssinaturaCobranca::STATUS_ACTIVE)
+            ->assertJsonPath('data.amount', 199.9)
+            ->assertJsonPath('data.next_due_date', '2026-12-25')
+            ->assertJsonPath('data.ajuste.valor', 50)
+            ->assertJsonPath('data.ajuste.status', AssinaturaCobranca::AJUSTE_PENDING);
+
+        $this->assertSame(AssinaturaCobranca::STATUS_CANCELED, $antiga->fresh()->status);
+
+        $nova = AssinaturaCobranca::query()->where('gateway_subscription_uuid', self::SUB_UUID)->firstOrFail();
+        $this->assertSame($this->planoId('profissional'), $nova->id_plano_assinatura);
+        $this->assertSame('pay-ajuste-1', $nova->gateway_ajuste_payment_uuid);
+
+        $instituicao = $ctx['instituicao']->fresh();
+        $this->assertSame($this->planoId('profissional'), $instituicao->id_plano_assinatura);
+        $this->assertSame(Instituicao::ASSINATURA_ACTIVE, $instituicao->assinatura_status);
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+            && $r->url() === self::GATEWAY.'/api/v1/subscriptions'
+            && (float) $r['amount'] === 199.9
+            && $r['next_due_date'] === '2026-12-25');
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+            && $r->url() === self::GATEWAY.'/api/v1/payments'
+            && (float) $r['amount'] === 50.0
+            && $r['due_date'] === '2026-12-25');
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+            && $r->url() === self::GATEWAY.'/api/v1/subscriptions/sub-old/cancel');
+    }
+
+    public function test_mudar_para_plano_menor_converte_credito_em_dias_sem_cobranca_avulsa(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 10:00:00'));
+        $ctx = $this->criarInstituicaoComAdmin();
+        $this->criarAssinaturaPaga($ctx, 'profissional', '2026-12-25');
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano/simular', ['id_plano_assinatura' => $this->planoId('basico')])
+            ->assertOk()
+            ->assertJsonPath('data.tipo', 'downgrade')
+            ->assertJsonPath('data.ajuste', -50)
+            ->assertJsonPath('data.valor_cobrado', 0)
+            ->assertJsonPath('data.dias_credito', 15)
+            ->assertJsonPath('data.proxima_cobranca', '2027-01-09');
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano', ['id_plano_assinatura' => $this->planoId('basico')])
+            ->assertOk()
+            ->assertJsonPath('data.next_due_date', '2027-01-09')
+            ->assertJsonPath('data.ajuste.dias_credito', 15);
+
+        $this->assertSame($this->planoId('basico'), $ctx['instituicao']->fresh()->id_plano_assinatura);
+
+        Http::assertNotSent(fn (Request $r) => $r->url() === self::GATEWAY.'/api/v1/payments');
+        Http::assertSent(fn (Request $r) => $r->url() === self::GATEWAY.'/api/v1/subscriptions'
+            && $r['next_due_date'] === '2027-01-09'
+            && (float) $r['amount'] === 99.9);
+    }
+
+    public function test_mudar_plano_rejeita_plano_atual_e_assinatura_cancelada(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $assinatura = $this->criarAssinaturaPaga($ctx, 'profissional', now()->addDays(10)->toDateString());
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano', ['id_plano_assinatura' => $this->planoId('profissional')])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_plano_assinatura']);
+
+        $assinatura->update(['cancela_em' => now()->addDays(10)->toDateString()]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano', ['id_plano_assinatura' => $this->planoId('basico')])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_plano_assinatura']);
+    }
+
+    public function test_falha_no_gateway_ao_trocar_plano_desfaz_e_nao_altera_a_escola(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        Http::fake([
+            self::GATEWAY.'/api/v1/subscriptions/sub-old/cancel' => Http::response(['message' => 'Erro'], 500),
+            self::GATEWAY.'/api/v1/payments' => Http::response(['success' => true, 'data' => ['id' => 'pay-ajuste-1', 'status' => 'pending']], 202),
+            self::GATEWAY.'/api/v1/payments/pay-ajuste-1/cancel' => Http::response(['success' => true, 'data' => ['id' => 'pay-ajuste-1']], 202),
+        ]);
+        $this->fakeGateway();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 10:00:00'));
+        $ctx = $this->criarInstituicaoComAdmin();
+        $antiga = $this->criarAssinaturaPaga($ctx, 'basico', '2026-12-25');
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano', ['id_plano_assinatura' => $this->planoId('profissional')])
+            ->assertStatus(502);
+
+        $this->assertSame(AssinaturaCobranca::STATUS_ACTIVE, $antiga->fresh()->status);
+        $this->assertSame(1, AssinaturaCobranca::query()->count());
+        $this->assertSame($this->planoId('basico'), $ctx['instituicao']->fresh()->id_plano_assinatura);
+
+        Http::assertSent(fn (Request $r) => $r->url() === self::GATEWAY.'/api/v1/payments/pay-ajuste-1/cancel');
+        Http::assertSent(fn (Request $r) => $r->url() === self::GATEWAY.'/api/v1/subscriptions/'.self::SUB_UUID.'/cancel');
+    }
+
+    public function test_historico_de_pagamentos_lista_mensalidades_do_gateway(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway('active', [
+            ['id' => 'pay-1', 'status' => 'paid', 'amount' => 199.90, 'method' => 'pix', 'due_date' => '2026-11-03', 'processed_at' => '2026-11-03T10:00:00Z'],
+            ['id' => 'pay-2', 'status' => 'paid', 'amount' => 199.90, 'method' => 'pix', 'due_date' => '2026-12-03', 'processed_at' => '2026-12-03T10:00:00Z'],
+            ['id' => 'pay-3', 'status' => 'pending', 'amount' => 199.90, 'method' => 'pix', 'due_date' => '2027-01-03', 'invoice_url' => 'https://asaas.test/i/3'],
+        ]);
+        $ctx = $this->criarInstituicaoComAdmin();
+        $this->criarCheckoutDireto($ctx, AssinaturaCobranca::STATUS_ACTIVE);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->getJson('/api/assinatura/pagamentos')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.id', 'pay-3')
+            ->assertJsonPath('data.0.tipo', 'mensalidade')
+            ->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonPath('data.0.invoice_url', 'https://asaas.test/i/3')
+            ->assertJsonPath('data.1.id', 'pay-2')
+            ->assertJsonPath('data.1.pago_em', '2026-12-03T10:00:00Z')
+            ->assertJsonPath('data.2.id', 'pay-1');
+    }
+
+    public function test_historico_de_pagamentos_inclui_ajuste_de_plano(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        Http::fake([
+            self::GATEWAY.'/api/v1/subscriptions/'.self::SUB_UUID.'*' => Http::response(['data' => ['id' => self::SUB_UUID, 'status' => 'active', 'payments' => []]]),
+            self::GATEWAY.'/api/v1/payments/pay-ajuste-1*' => Http::response(['data' => ['id' => 'pay-ajuste-1', 'status' => 'paid', 'amount' => 33.33, 'method' => 'pix', 'due_date' => '2026-12-10', 'processed_at' => '2026-12-10T10:00:00Z']]),
+        ]);
+        $ctx = $this->criarInstituicaoComAdmin();
+        $assinatura = $this->criarCheckoutDireto($ctx, AssinaturaCobranca::STATUS_ACTIVE);
+        $assinatura->update([
+            'gateway_ajuste_payment_uuid' => 'pay-ajuste-1',
+            'ajuste_valor' => 33.33,
+            'ajuste_status' => AssinaturaCobranca::AJUSTE_PAID,
+        ]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->getJson('/api/assinatura/pagamentos')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.tipo', 'ajuste')
+            ->assertJsonPath('data.0.status', 'paid')
+            ->assertJsonPath('data.0.valor', 33.33);
+    }
+
+    public function test_historico_de_pagamentos_sem_billing_retorna_vazio(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        Http::fake();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $this->criarCheckoutDireto($ctx, AssinaturaCobranca::STATUS_ACTIVE);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->getJson('/api/assinatura/pagamentos')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_solicitar_plano_ja_utilizado_pela_escola_e_bloqueado(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        Http::fake();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $ctx['instituicao']->update([
+            'id_plano_assinatura' => $this->planoId('profissional'),
+            'assinatura_status' => Instituicao::ASSINATURA_ACTIVE,
+        ]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/solicitar', ['id_plano_assinatura' => $this->planoId('profissional')])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.id_plano_assinatura.0', 'Esta escola já está no plano Profissional. Escolha um plano diferente para solicitar uma alteração.');
+
+        $this->assertSame(0, SolicitacaoAssinatura::query()->count());
+
+        // Plano diferente continua permitido.
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/solicitar', ['id_plano_assinatura' => $this->planoId('enterprise')])
+            ->assertCreated();
+    }
+
+    public function test_checkout_do_plano_ja_utilizado_pela_escola_e_bloqueado(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway();
+        $ctx = $this->criarInstituicaoComAdmin();
+        $ctx['instituicao']->update([
+            'id_plano_assinatura' => $this->planoId('profissional'),
+            'assinatura_status' => Instituicao::ASSINATURA_ACTIVE,
+        ]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $this->planoId('profissional'),
+                'method' => 'pix',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.id_plano_assinatura.0', 'Esta escola já está no plano Profissional. Use "Mudar plano" para trocar de plano.');
+
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'POST'
+            && $r->url() === self::GATEWAY.'/api/v1/subscriptions');
     }
 }

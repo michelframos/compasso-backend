@@ -28,7 +28,7 @@ class PlatformSolicitacaoAssinaturaController extends Controller
     public function index(Request $request)
     {
         $query = SolicitacaoAssinatura::query()
-            ->with(['plano', 'instituicao', 'usuario', 'aprovadoPor'])
+            ->with(['plano', 'instituicao', 'usuario', 'aprovadoPor', 'cupom', 'uso'])
             ->latest();
 
         if ($request->filled('status')) {

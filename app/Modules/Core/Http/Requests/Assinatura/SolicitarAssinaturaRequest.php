@@ -11,6 +11,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'id_plano_assinatura', type: 'integer', example: 2),
         new OA\Property(property: 'observacao', type: 'string', nullable: true),
+        new OA\Property(property: 'cupom', type: 'string', nullable: true, example: 'BEMVINDO10'),
     ]
 )]
 class SolicitarAssinaturaRequest extends FormRequest
@@ -28,6 +29,7 @@ class SolicitarAssinaturaRequest extends FormRequest
         return [
             'id_plano_assinatura' => ['required', 'integer', 'exists:planos_assinatura,id'],
             'observacao' => ['nullable', 'string', 'max:1000'],
+            'cupom' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

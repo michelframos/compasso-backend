@@ -8,14 +8,23 @@ use Laravel\Sanctum\NewAccessToken;
 
 class InstituicaoTokenService
 {
-    public function create(User $user, ?Instituicao $instituicao, string $name = 'auth_token'): NewAccessToken
-    {
-        $accessToken = $user->createToken($name);
+    /**
+     * @param  list<string>|null  $abilities  Null = acesso completo (['*'] do Sanctum).
+     */
+    public function create(
+        User $user,
+        ?Instituicao $instituicao,
+        string $name = 'auth_token',
+        ?array $abilities = null,
+        ?\DateTimeInterface $expiraEm = null,
+    ): NewAccessToken {
+        $accessToken = $user->createToken($name, $abilities ?? ['*']);
 
-        if ($instituicao !== null) {
-            $accessToken->accessToken->update([
-                'id_instituicao' => $instituicao->id,
-            ]);
+        if ($instituicao !== null || $expiraEm !== null) {
+            $accessToken->accessToken->update(array_filter([
+                'id_instituicao' => $instituicao?->id,
+                'expires_at' => $expiraEm,
+            ], fn ($v) => $v !== null));
         }
 
         return $accessToken;

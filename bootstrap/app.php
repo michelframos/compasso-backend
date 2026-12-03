@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->api(prepend: [
             \App\Modules\Core\Http\Middleware\ResolveInstituicao::class,
+            \App\Modules\Core\Http\Middleware\RestringirTokenRegularizacao::class,
         ]);
 
         $middleware->alias([
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'ensure.perfil.professor' => \App\Modules\Pessoas\Http\Middleware\EnsurePerfilProfessor::class,
             'ensure.perfil.aluno' => \App\Modules\Pessoas\Http\Middleware\EnsurePerfilAluno::class,
             'super_admin' => \App\Modules\Core\Http\Middleware\EnsureSuperAdmin::class,
+            'platform.permissao' => \App\Modules\Core\Http\Middleware\EnsurePlatformPermissao::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

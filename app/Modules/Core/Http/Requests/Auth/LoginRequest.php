@@ -49,6 +49,7 @@ class LoginRequest extends FormRequest
             'tenant_cnpj' => ['required_without:tenant_slug', 'nullable', 'string', 'max:20'],
             'tenant_slug' => ['nullable', 'string', 'max:255'],
             'activation_code' => ['nullable', 'string', 'max:20'],
+            'regularizacao' => ['nullable', 'boolean'],
         ];
     }
 

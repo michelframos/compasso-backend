@@ -25,6 +25,13 @@ class SolicitacaoAssinaturaResource extends JsonResource
                 'preco' => (float) $this->plano->preco_mensal,
                 'limite_alunos' => $this->plano->limite_alunos,
             ]),
+            'cupom' => $this->whenLoaded('cupom', fn () => $this->cupom === null ? null : [
+                'codigo' => $this->cupom->codigo,
+                'tipo' => $this->cupom->tipo,
+                'valor' => (float) $this->cupom->valor,
+                'duracao_meses' => $this->cupom->duracao_meses,
+                'desconto' => $this->relationLoaded('uso') && $this->uso !== null ? (float) $this->uso->valor_desconto : null,
+            ]),
         ];
     }
 }

@@ -32,7 +32,7 @@ class AprovarSolicitacaoAssinaturaUseCase
             $solicitacao->aprovado_em = now();
             $solicitacao->save();
 
-            return $solicitacao->fresh(['plano', 'instituicao', 'usuario', 'aprovadoPor']);
+            return $solicitacao->fresh(['plano', 'instituicao', 'usuario', 'aprovadoPor', 'cupom', 'uso']);
         });
     }
 }

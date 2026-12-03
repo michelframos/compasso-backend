@@ -6,6 +6,7 @@ use App\Modules\Core\Exceptions\BillingGatewayException;
 use App\Modules\Core\Models\AssinaturaCobranca;
 use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Services\BillingGatewayClient;
+use App\Modules\Core\Services\CupomAssinaturaService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -27,11 +28,24 @@ class SyncAssinaturaCobrancaUseCase
     public function __construct(
         private readonly BillingGatewayClient $gateway,
         private readonly ProvisionarSubcontaEscolaUseCase $provisionarSubconta,
+        private readonly CupomAssinaturaService $cupons,
     ) {}
 
     public function execute(AssinaturaCobranca $assinatura): AssinaturaCobranca
     {
-        if ($assinatura->isFinal() || blank($assinatura->gateway_subscription_uuid)) {
+        if ($assinatura->isFinal()) {
+            return $assinatura;
+        }
+
+        $this->sincronizarAjuste($assinatura);
+
+        // Cancelada com acesso até o fim do período pago: o gateway já não cobra mais;
+        // o encerramento é feito por EncerrarAssinaturasCanceladasJob.
+        if ($assinatura->cancelamentoAgendado()) {
+            return $assinatura->refresh()->load('plano');
+        }
+
+        if (blank($assinatura->gateway_subscription_uuid)) {
             return $assinatura;
         }
 
@@ -58,7 +72,12 @@ class SyncAssinaturaCobrancaUseCase
         };
 
         // Já estava vigente e o gateway ainda não listou cobranças: mantém o estado atual.
-        if ($status === AssinaturaCobranca::STATUS_AWAITING_PAYMENT && $assinatura->isVigente() && $payments->isEmpty()) {
+        // (inclui assinatura criada na troca de plano, cuja primeira cobrança só existe no vencimento).
+        if (
+            in_array($status, [AssinaturaCobranca::STATUS_AWAITING_PAYMENT, AssinaturaCobranca::STATUS_PENDING], true)
+            && $assinatura->isVigente()
+            && $payments->isEmpty()
+        ) {
             $status = $assinatura->status;
         }
 
@@ -71,6 +90,11 @@ class SyncAssinaturaCobrancaUseCase
                 : null,
         ])->save();
         $assinatura->touch();
+
+        // Assinatura que falhou no gateway não consome o cupom: a escola pode tentar de novo.
+        if ($status === AssinaturaCobranca::STATUS_FAILED && $assinatura->id_cupom !== null) {
+            $this->cupons->liberarUsoDaAssinatura($assinatura->id);
+        }
 
         $instituicao = Instituicao::query()->find($assinatura->id_instituicao);
 
@@ -101,6 +125,11 @@ class SyncAssinaturaCobrancaUseCase
 
             // Regularização de atraso: mantém a data de início original.
             if ($mesmoPlano && $instituicao->assinatura_status === Instituicao::ASSINATURA_PAST_DUE) {
+                // Ajuste de troca de plano ainda em atraso: mantém past_due.
+                if ($assinatura->ajuste_status === AssinaturaCobranca::AJUSTE_OVERDUE) {
+                    return;
+                }
+
                 $instituicao->assinatura_status = Instituicao::ASSINATURA_ACTIVE;
                 $instituicao->save();
 
@@ -112,6 +141,64 @@ class SyncAssinaturaCobrancaUseCase
             $instituicao->assinatura_inicia_em = now()->toDateString();
             $instituicao->save();
         });
+    }
+
+    /**
+     * Sincroniza o pagamento avulso de "Ajuste de plano" (troca de plano no meio do ciclo).
+     */
+    private function sincronizarAjuste(AssinaturaCobranca $assinatura): void
+    {
+        if (
+            blank($assinatura->gateway_ajuste_payment_uuid)
+            || ! in_array($assinatura->ajuste_status, [AssinaturaCobranca::AJUSTE_PENDING, AssinaturaCobranca::AJUSTE_OVERDUE], true)
+        ) {
+            return;
+        }
+
+        try {
+            $remoto = $this->gateway->getPayment($assinatura->gateway_ajuste_payment_uuid, sync: true);
+        } catch (BillingGatewayException $e) {
+            Log::warning('Falha ao sincronizar ajuste de plano com o gateway.', [
+                'id_assinatura_cobranca' => $assinatura->id,
+                'erro' => $e->getMessage(),
+            ]);
+
+            return;
+        }
+
+        $status = match ($remoto['status'] ?? null) {
+            'paid' => AssinaturaCobranca::AJUSTE_PAID,
+            'overdue' => AssinaturaCobranca::AJUSTE_OVERDUE,
+            'canceled', 'refunded', 'failed' => AssinaturaCobranca::AJUSTE_CANCELED,
+            default => AssinaturaCobranca::AJUSTE_PENDING,
+        };
+
+        if ($status === $assinatura->ajuste_status) {
+            return;
+        }
+
+        $assinatura->forceFill(['ajuste_status' => $status])->save();
+
+        $instituicao = Instituicao::query()->find($assinatura->id_instituicao);
+
+        if ($instituicao === null || $instituicao->id_plano_assinatura !== $assinatura->id_plano_assinatura) {
+            return;
+        }
+
+        if (
+            $status === AssinaturaCobranca::AJUSTE_OVERDUE
+            && $instituicao->assinatura_status === Instituicao::ASSINATURA_ACTIVE
+        ) {
+            $instituicao->forceFill(['assinatura_status' => Instituicao::ASSINATURA_PAST_DUE])->save();
+        }
+
+        if (
+            in_array($status, [AssinaturaCobranca::AJUSTE_PAID, AssinaturaCobranca::AJUSTE_CANCELED], true)
+            && $instituicao->assinatura_status === Instituicao::ASSINATURA_PAST_DUE
+            && $assinatura->isVigente()
+        ) {
+            $instituicao->forceFill(['assinatura_status' => Instituicao::ASSINATURA_ACTIVE])->save();
+        }
     }
 
     private function marcarEmAtraso(Instituicao $instituicao, AssinaturaCobranca $assinatura): void

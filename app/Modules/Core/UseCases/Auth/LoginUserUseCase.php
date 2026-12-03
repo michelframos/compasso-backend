@@ -12,6 +12,7 @@ use App\Modules\Core\Support\InstituicaoTokenService;
 use App\Modules\Core\UseCases\Instituicao\ListUserInstituicoesUseCase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class LoginUserUseCase
 {
@@ -33,6 +34,7 @@ class LoginUserUseCase
         ?string $tenantCnpj = null,
         ?string $tenantSlug = null,
         ?string $activationCode = null,
+        bool $regularizacao = false,
     ): ?array {
         $authenticatedUsers = $this->findAuthenticatedUsers($email, $password);
 
@@ -66,6 +68,35 @@ class LoginUserUseCase
 
         $blocked = $this->subscriptionGuard->check($instituicao);
         if ($blocked !== null) {
+            if (
+                $regularizacao
+                && $blocked['code'] !== 'institution_suspended'
+                && $this->ehAdminDaInstituicao($user, $instituicao->id)
+            ) {
+                // Sessão restrita: só permite regularizar a assinatura (ver RestringirTokenRegularizacao).
+                $token = $this->tokenService->create(
+                    $user,
+                    $instituicao,
+                    'assinatura_regularizacao',
+                    ['assinatura:regularizar'],
+                    now()->addHours(24),
+                )->plainTextToken;
+
+                Log::info('Token de regularização de assinatura emitido.', [
+                    'id_instituicao' => $instituicao->id,
+                    'id_usuario' => $user->id,
+                    'codigo' => $blocked['code'],
+                ]);
+
+                return [
+                    'regularizacao' => true,
+                    'user' => $user,
+                    'token' => $token,
+                    'tenant' => $instituicao,
+                    'tenants' => collect([$instituicao]),
+                ];
+            }
+
             return ['subscription_blocked' => true, 'details' => $blocked];
         }
 
@@ -102,6 +133,16 @@ class LoginUserUseCase
         }
 
         return null;
+    }
+
+    private function ehAdminDaInstituicao(User $user, int $instituicaoId): bool
+    {
+        return InstituicaoUsuario::query()
+            ->where('id_instituicao', $instituicaoId)
+            ->where('id_usuario', $user->id)
+            ->where('role', 'admin')
+            ->where('status', InstituicaoUsuario::STATUS_ATIVO)
+            ->exists();
     }
 
     /**

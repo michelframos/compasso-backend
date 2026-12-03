@@ -42,7 +42,7 @@ class AssinaturaController extends Controller
         $instituicaoId = InstituicaoContext::id();
 
         $solicitacao = SolicitacaoAssinatura::query()
-            ->with('plano')
+            ->with(['plano', 'cupom', 'uso'])
             ->where('id_instituicao', $instituicaoId)
             ->where('status', SolicitacaoAssinatura::STATUS_PENDENTE)
             ->latest()

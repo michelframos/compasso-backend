@@ -43,6 +43,17 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'is_super_admin' => (bool) $this->is_super_admin,
             'deve_trocar_senha' => (bool) $this->deve_trocar_senha,
+            'platform_permissoes' => $this->when(
+                (bool) $this->is_super_admin,
+                fn () => $this->resource->platformPermissoes(),
+            ),
+            'platform_perfil' => $this->when(
+                (bool) $this->is_super_admin,
+                fn () => $this->resource->platformPerfil === null ? null : [
+                    'id' => $this->resource->platformPerfil->id,
+                    'nome' => $this->resource->platformPerfil->nome,
+                ],
+            ),
             'foto' => $this->foto,
             'foto_url' => $this->fotoUrl(),
             'telefone' => $this->telefone,
