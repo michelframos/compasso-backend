@@ -1,12 +1,20 @@
 <?php
 
+// Aceita uma ou várias origens separadas por vírgula (ex.: domínio com e sem "www").
+$splitOrigins = static fn (?string $value): array => array_map(
+    static fn (string $origin) => rtrim(trim($origin), '/'),
+    explode(',', (string) $value),
+);
+
 $frontendOrigins = array_values(array_unique(array_filter([
-    env('APP_FRONTEND_URL', 'http://localhost:5173'),
-    env('FRONTEND_SITE_URL', 'http://localhost:5174'),
+    ...$splitOrigins(env('APP_FRONTEND_URL', 'http://localhost:5173')),
+    ...$splitOrigins(env('FRONTEND_SITE_URL', 'http://localhost:5175')),
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     'http://localhost:5174',
     'http://127.0.0.1:5174',
+    'http://localhost:5175',
+    'http://127.0.0.1:5175',
 ])));
 
 return [

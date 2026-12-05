@@ -49,7 +49,7 @@ class PlatformPerfilTest extends TestCase
         $this->getJson('/api/platform/perfis/telas')
             ->assertOk()
             ->assertJsonPath('permissoes', ['visualizar', 'criar', 'editar', 'excluir'])
-            ->assertJsonCount(9, 'telas')
+            ->assertJsonCount(12, 'telas')
             ->assertJsonPath('telas.0.chave', 'instituicoes');
     }
 
