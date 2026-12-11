@@ -55,7 +55,9 @@ COPY docker/nginx.conf /etc/nginx/sites-available/default
 COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-RUN chmod +x /usr/local/bin/entrypoint.sh
+# Garante LF + executável (evita "permission denied" com shebang quebrado por CRLF)
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
+    && chmod +x /usr/local/bin/entrypoint.sh
 
 # Copia o código da aplicação
 COPY . .
@@ -75,4 +77,4 @@ RUN mkdir -p /var/www/html/bootstrap/cache \
 
 EXPOSE 80
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+ENTRYPOINT ["/bin/bash", "/usr/local/bin/entrypoint.sh"]
