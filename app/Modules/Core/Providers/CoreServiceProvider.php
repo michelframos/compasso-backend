@@ -5,9 +5,12 @@ namespace App\Modules\Core\Providers;
 use App\Models\User as LegacyUserAlias;
 use App\Modules\Core\Adapters\Cep\ViaCepAdapter;
 use App\Modules\Core\Contracts\CepProviderInterface;
+use App\Modules\Core\Contracts\ContatoSiteRepositoryInterface;
 use App\Modules\Core\Contracts\CupomAssinaturaRepositoryInterface;
 use App\Modules\Core\Contracts\DepoimentoRepositoryInterface;
+use App\Modules\Core\Contracts\FaqRepositoryInterface;
 use App\Modules\Core\Contracts\InstituicaoRepositoryInterface;
+use App\Modules\Core\Contracts\PaginaSiteRepositoryInterface;
 use App\Modules\Core\Contracts\PlanoAssinaturaRepositoryInterface;
 use App\Modules\Core\Contracts\PlanoEntitlementResolverInterface;
 use App\Modules\Core\Contracts\SiteModuloRepositoryInterface;
@@ -18,9 +21,12 @@ use App\Modules\Core\Models\PlanoAssinatura;
 use App\Modules\Core\Observers\InstituicaoEntitlementObserver;
 use App\Modules\Core\Observers\PlanoAssinaturaEntitlementObserver;
 use App\Modules\Core\Observers\UserObserver;
+use App\Modules\Core\Repositories\ContatoSiteRepository;
 use App\Modules\Core\Repositories\CupomAssinaturaRepository;
 use App\Modules\Core\Repositories\DepoimentoRepository;
+use App\Modules\Core\Repositories\FaqRepository;
 use App\Modules\Core\Repositories\InstituicaoRepository;
+use App\Modules\Core\Repositories\PaginaSiteRepository;
 use App\Modules\Core\Repositories\PlanoAssinaturaRepository;
 use App\Modules\Core\Repositories\SiteModuloRepository;
 use App\Modules\Core\Repositories\UserRepository;
@@ -49,6 +55,9 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->bind(CupomAssinaturaRepositoryInterface::class, CupomAssinaturaRepository::class);
         $this->app->bind(DepoimentoRepositoryInterface::class, DepoimentoRepository::class);
         $this->app->bind(SiteModuloRepositoryInterface::class, SiteModuloRepository::class);
+        $this->app->bind(FaqRepositoryInterface::class, FaqRepository::class);
+        $this->app->bind(PaginaSiteRepositoryInterface::class, PaginaSiteRepository::class);
+        $this->app->bind(ContatoSiteRepositoryInterface::class, ContatoSiteRepository::class);
 
         $this->app->bind(CepProviderInterface::class, fn () => match (config('services.cep.driver')) {
             'viacep' => new ViaCepAdapter(

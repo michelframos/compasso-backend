@@ -97,7 +97,6 @@ class PublicSignupTest extends TestCase
         $this->seed(PlanoAssinaturaSeeder::class);
 
         $response = $this->postJson('/api/public/signup', [
-            'slug' => 'escola-trial',
             'nome_fantasia' => 'Escola Trial',
             'cnpj' => $this->cnpjValido('escola-trial'),
             'admin_nome' => 'Maria Silva',
@@ -152,7 +151,6 @@ class PublicSignupTest extends TestCase
     public function test_signup_rejeita_honeypot_preenchido(): void
     {
         $response = $this->postJson('/api/public/signup', [
-            'slug' => 'escola-bot',
             'nome_fantasia' => 'Escola Bot',
             'cnpj' => $this->cnpjValido('escola-bot'),
             'admin_nome' => 'Bot',
@@ -165,32 +163,34 @@ class PublicSignupTest extends TestCase
         $response->assertUnprocessable();
 
         $this->assertDatabaseMissing('instituicoes', [
-            'slug' => 'escola-bot',
+            'nome_fantasia' => 'Escola Bot',
         ]);
     }
 
-    public function test_signup_valida_slug_unico(): void
+    public function test_signup_gera_slug_unico_quando_nome_ja_existe(): void
     {
         $this->postJson('/api/public/signup', [
-            'slug' => 'escola-dup',
-            'nome_fantasia' => 'Escola A',
+            'nome_fantasia' => 'Escola Harmonia',
             'cnpj' => $this->cnpjValido('escola-dup-a'),
             'admin_nome' => 'Admin A',
             'admin_email' => 'a@escola.com',
             'admin_password' => 'Password1!',
             'admin_password_confirmation' => 'Password1!',
-        ])->assertCreated();
+        ])->assertCreated()
+            ->assertJsonPath('tenant.slug', 'escola-harmonia');
 
         $this->postJson('/api/public/signup', [
-            'slug' => 'escola-dup',
-            'nome_fantasia' => 'Escola B',
+            'nome_fantasia' => 'Escola Harmonia',
             'cnpj' => $this->cnpjValido('escola-dup-b'),
             'admin_nome' => 'Admin B',
             'admin_email' => 'b@escola.com',
             'admin_password' => 'Password1!',
             'admin_password_confirmation' => 'Password1!',
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['slug']);
+        ])->assertCreated()
+            ->assertJsonPath('tenant.slug', 'escola-harmonia-2');
+
+        $this->assertDatabaseHas('instituicoes', ['slug' => 'escola-harmonia']);
+        $this->assertDatabaseHas('instituicoes', ['slug' => 'escola-harmonia-2']);
     }
 
     public function test_signup_exige_campos_obrigatorios(): void
@@ -198,7 +198,6 @@ class PublicSignupTest extends TestCase
         $this->postJson('/api/public/signup', [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'slug',
                 'nome_fantasia',
                 'cnpj',
                 'admin_nome',

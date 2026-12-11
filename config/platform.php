@@ -31,7 +31,7 @@ return [
         ],
         'financeiro' => [
             'label' => 'Financeiro',
-            'descricao' => 'Contas, PIX, contratos e mensalidades',
+            'descricao' => 'Contas, PIX estático, contratos e mensalidades',
         ],
         'espetaculos' => [
             'label' => 'Espetáculos',

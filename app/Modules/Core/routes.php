@@ -12,7 +12,10 @@ use App\Modules\Core\Http\Controllers\PlatformConfiguracoesController;
 use App\Modules\Core\Http\Controllers\PlatformImpersonationController;
 use App\Modules\Core\Http\Controllers\PlatformInstituicaoController;
 use App\Modules\Core\Http\Controllers\PlatformInstituicaoSubcontaController;
+use App\Modules\Core\Http\Controllers\PlatformContatoSiteController;
 use App\Modules\Core\Http\Controllers\PlatformDepoimentoController;
+use App\Modules\Core\Http\Controllers\PlatformFaqController;
+use App\Modules\Core\Http\Controllers\PlatformPaginaSiteController;
 use App\Modules\Core\Http\Controllers\PlatformPerfilController;
 use App\Modules\Core\Http\Controllers\PlatformPlanoAssinaturaController;
 use App\Modules\Core\Http\Controllers\PlatformUsuarioController;
@@ -24,6 +27,7 @@ use App\Modules\Core\Http\Controllers\ModuloInstituicaoController;
 use App\Modules\Core\Http\Controllers\ComunicacaoProfessorController;
 use App\Modules\Core\Http\Controllers\PermissoesProfessorController;
 use App\Modules\Core\Http\Controllers\PasswordResetController;
+use App\Modules\Core\Http\Controllers\PublicConteudoController;
 use App\Modules\Core\Http\Controllers\PublicController;
 use App\Modules\Core\Http\Controllers\RegistroEscolaController;
 use App\Modules\Core\Http\Controllers\UserController;
@@ -42,6 +46,13 @@ Route::prefix('public')->group(function () {
     Route::get('modulos', [PublicController::class, 'modulos']);
     Route::get('config', [PublicController::class, 'config']);
     Route::post('signup', [PublicController::class, 'signup'])
+        ->middleware('throttle:5,1');
+
+    // Conteúdo gerenciável pelo painel Platform (FAQ, termos/privacidade, contato).
+    Route::get('faqs', [PublicConteudoController::class, 'faqs']);
+    Route::get('paginas/{pagina}', [PublicConteudoController::class, 'pagina'])
+        ->whereIn('pagina', ['termos', 'privacidade']);
+    Route::post('contato', [PublicConteudoController::class, 'contato'])
         ->middleware('throttle:5,1');
 });
 
@@ -170,6 +181,20 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('platform.permissao:modulos,editar');
         Route::apiResource('modulos', PlatformSiteModuloController::class)
             ->middleware('platform.permissao:modulos');
+
+        Route::apiResource('faqs', PlatformFaqController::class)
+            ->middleware('platform.permissao:faqs');
+
+        Route::get('paginas', [PlatformPaginaSiteController::class, 'index'])
+            ->middleware('platform.permissao:paginas,visualizar');
+        Route::get('paginas/{pagina}', [PlatformPaginaSiteController::class, 'show'])
+            ->middleware('platform.permissao:paginas,visualizar');
+        Route::put('paginas/{pagina}', [PlatformPaginaSiteController::class, 'update'])
+            ->middleware('platform.permissao:paginas,editar');
+
+        Route::apiResource('contatos', PlatformContatoSiteController::class)
+            ->only(['index', 'show', 'update', 'destroy'])
+            ->middleware('platform.permissao:contatos');
 
         Route::get('solicitacoes', [PlatformSolicitacaoAssinaturaController::class, 'index'])
             ->middleware('platform.permissao:solicitacoes,visualizar');

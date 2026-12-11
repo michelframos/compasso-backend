@@ -22,6 +22,8 @@ class PlatformSettings
 
     public const BILLING_ENABLED = 'billing_enabled';
 
+    public const CONTATO_EMAIL_DESTINO = 'contato_email_destino';
+
     private const CACHE_KEY = 'platform_settings';
 
     public function get(string $chave, ?string $default = null): ?string
@@ -69,6 +71,15 @@ class PlatformSettings
     public function emailCadastroCorpo(): string
     {
         return $this->get(self::EMAIL_CADASTRO_CORPO, self::defaultEmailCadastroCorpo());
+    }
+
+    /**
+     * E-mail que recebe as mensagens do formulário de contato do site.
+     * Sem valor configurado, as mensagens ficam apenas no painel.
+     */
+    public function contatoEmailDestino(): ?string
+    {
+        return $this->get(self::CONTATO_EMAIL_DESTINO);
     }
 
     public function billingGatewayUrl(): ?string

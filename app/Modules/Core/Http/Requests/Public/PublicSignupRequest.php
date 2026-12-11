@@ -10,9 +10,8 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'PublicSignupRequest',
-    required: ['slug', 'nome_fantasia', 'cnpj', 'admin_nome', 'admin_email', 'admin_password', 'admin_password_confirmation'],
+    required: ['nome_fantasia', 'cnpj', 'admin_nome', 'admin_email', 'admin_password', 'admin_password_confirmation'],
     properties: [
-        new OA\Property(property: 'slug', type: 'string', example: 'escola-harmonia'),
         new OA\Property(property: 'nome_fantasia', type: 'string', example: 'Escola Harmonia'),
         new OA\Property(property: 'cnpj', type: 'string', example: '11.222.333/0001-81'),
         new OA\Property(property: 'admin_nome', type: 'string', example: 'Maria Silva'),
@@ -44,7 +43,6 @@ class PublicSignupRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'slug' => ['required', 'string', 'max:64', 'alpha_dash', 'unique:instituicoes,slug'],
             'nome_fantasia' => ['required', 'string', 'max:255'],
             'cnpj' => ['required', 'string', new CnpjRule, 'unique:instituicoes,cnpj'],
             'admin_nome' => ['required', 'string', 'max:255'],

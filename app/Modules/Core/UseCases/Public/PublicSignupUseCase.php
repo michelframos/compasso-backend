@@ -4,6 +4,7 @@ namespace App\Modules\Core\UseCases\Public;
 
 use App\Modules\Core\Models\PlanoAssinatura;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\InstituicaoSlug;
 use App\Modules\Core\Support\InstituicaoTokenService;
 use App\Modules\Core\UseCases\Platform\CreatePlatformInstituicaoUseCase;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,7 @@ class PublicSignupUseCase
 
         $data = $this->resolvePlano($data);
         $data['usar_trial_padrao'] = true;
+        $data['slug'] = InstituicaoSlug::uniqueFromNome($data['nome_fantasia']);
 
         $adminEmail = $data['admin_email'];
 

@@ -26,8 +26,14 @@ class ModuloSiteSeeder extends Seeder
             ],
             [
                 'nome' => 'Financeiro',
-                'descricao' => 'Contas, pagamentos, PIX e contratos ligados à operação da escola.',
-                'recursos' => ['Contas e pagamentos', 'Mensalidades', 'PIX', 'Contratos'],
+                'descricao' => 'Contas, pagamentos, PIX estático e contratos ligados à operação da escola.',
+                'recursos' => [
+                    'Contas e pagamentos',
+                    'Mensalidades',
+                    'PIX estático',
+                    'Contratos',
+                    'Cobranças online (em breve)',
+                ],
                 'icone' => 'Wallet',
                 'ordem' => 3,
             ],

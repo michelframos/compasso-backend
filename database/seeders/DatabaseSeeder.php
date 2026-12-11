@@ -36,6 +36,8 @@ class DatabaseSeeder extends Seeder
             PlanoAssinaturaSeeder::class,
             ModuloSiteSeeder::class,
             DepoimentoSeeder::class,
+            FaqSeeder::class,
+            PaginaSiteSeeder::class,
             PlatformAdminSeeder::class,
             PlatformPerfilSeeder::class,
             DemoTenantSeeder::class,

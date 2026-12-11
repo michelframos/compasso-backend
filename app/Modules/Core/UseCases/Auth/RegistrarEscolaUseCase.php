@@ -6,9 +6,9 @@ use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\CadastroEscolaMailer;
 use App\Modules\Core\Support\InstituicaoActivationService;
+use App\Modules\Core\Support\InstituicaoSlug;
 use App\Modules\Core\UseCases\Platform\CreatePlatformInstituicaoUseCase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Cadastro de escola pela tela de login do app: inicia na gratuidade padrão e
@@ -30,7 +30,7 @@ class RegistrarEscolaUseCase
     {
         [$instituicao, $user, $codigo] = DB::transaction(function () use ($data): array {
             $instituicao = $this->createInstituicao->execute([
-                'slug' => $this->gerarSlugUnico($data['nome_fantasia']),
+                'slug' => InstituicaoSlug::uniqueFromNome($data['nome_fantasia']),
                 'nome_fantasia' => $data['nome_fantasia'],
                 'cnpj' => $data['cnpj'],
                 'usar_trial_padrao' => true,
@@ -52,20 +52,5 @@ class RegistrarEscolaUseCase
             'user' => $user,
             'email_enviado' => $emailEnviado,
         ];
-    }
-
-    private function gerarSlugUnico(string $nomeFantasia): string
-    {
-        $base = Str::slug($nomeFantasia);
-        $base = $base !== '' ? Str::limit($base, 56, '') : 'escola';
-
-        $slug = $base;
-        $sufixo = 2;
-
-        while (Instituicao::withTrashed()->where('slug', $slug)->exists()) {
-            $slug = $base.'-'.$sufixo++;
-        }
-
-        return $slug;
     }
 }

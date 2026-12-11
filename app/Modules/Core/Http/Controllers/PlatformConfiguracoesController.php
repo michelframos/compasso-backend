@@ -130,6 +130,7 @@ class PlatformConfiguracoesController extends Controller
             'default_trial_days' => $this->trialResolver->defaultTrialDays(),
             'email_cadastro_assunto' => $this->settings->emailCadastroAssunto(),
             'email_cadastro_corpo' => $this->settings->emailCadastroCorpo(),
+            'contato_email_destino' => $this->settings->contatoEmailDestino(),
             'billing_gateway_url' => $this->settings->billingGatewayUrl(),
             'billing_enabled' => $this->settings->billingEnabled(),
             'billing_gateway_api_key_masked' => PlatformSettings::maskApiKey($this->settings->billingGatewayApiKey()),
