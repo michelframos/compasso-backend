@@ -13,10 +13,11 @@ until php artisan db:monitor > /dev/null 2>&1; do
 done
 echo "✅ Banco de dados disponível!"
 
-# Gera a APP_KEY se não existir
+# Gera APP_KEY em memória se estiver vazia (variável do Docker sobrescreve o .env do container).
+# Em produção grave uma chave fixa em backend/.env.docker — senão cada recreate gera outra.
 if [ -z "$APP_KEY" ]; then
-    echo "🔑 Gerando APP_KEY..."
-    php artisan key:generate --force
+    echo "🔑 APP_KEY vazia — gerando chave efêmera (defina APP_KEY em backend/.env.docker!)"
+    export APP_KEY="base64:$(head -c 32 /dev/urandom | base64)"
 fi
 
 # Garante que o diretório de cache existe
@@ -27,15 +28,18 @@ chown -R www-data:www-data /var/www/html/bootstrap/cache
 echo "🔗 Criando link do storage..."
 php artisan storage:link --force 2>/dev/null || true
 
-# Roda as migrations
-echo "🗄️  Rodando migrations..."
-php artisan migrate --force
+# Migrations só no container web (evita corrida com o queue worker)
+if [ "${SKIP_MIGRATE:-0}" = "1" ]; then
+    echo "⏭️  SKIP_MIGRATE=1 — pulando migrations e caches de boot"
+else
+    echo "🗄️  Rodando migrations..."
+    php artisan migrate --force
 
-# Otimiza a aplicação para produção
-echo "⚡ Otimizando aplicação..."
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+    echo "⚡ Otimizando aplicação..."
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
+fi
 
 echo "─────────────────────────────────────────────"
 echo " Inicialização concluída! Iniciando serviços..."

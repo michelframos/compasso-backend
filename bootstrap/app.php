@@ -12,6 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Confia no nginx da borda (X-Forwarded-Proto / Host) para URLs e HTTPS corretos
+        $middleware->trustProxies(at: '*');
+
         $middleware->api(prepend: [
             \App\Modules\Core\Http\Middleware\ResolveInstituicao::class,
             \App\Modules\Core\Http\Middleware\RestringirTokenRegularizacao::class,
