@@ -59,6 +59,7 @@ class Instituicao extends Model
         'status',
         'id_plano_assinatura',
         'preco_assinatura',
+        'preco_assinatura_anual',
         'trial_ends_at',
         'trial_usa_padrao',
         'assinatura_inicia_em',
@@ -88,6 +89,7 @@ class Instituicao extends Model
     {
         return [
             'preco_assinatura' => 'decimal:2',
+            'preco_assinatura_anual' => 'decimal:2',
             'trial_ends_at' => 'datetime',
             'trial_usa_padrao' => 'boolean',
             'assinatura_inicia_em' => 'date',
@@ -107,23 +109,35 @@ class Instituicao extends Model
     }
 
     /**
-     * Preço mensal efetivo da escola: override da instituição, senão o do plano.
+     * Preço efetivo da escola para o ciclo: override da instituição, senão o do plano.
      */
-    public function precoMensalEfetivo(?PlanoAssinatura $plano = null): ?float
+    public function precoEfetivo(?PlanoAssinatura $plano = null, string $cycle = AssinaturaCobranca::CYCLE_MONTHLY): ?float
     {
-        if ($this->preco_assinatura !== null) {
-            return round((float) $this->preco_assinatura, 2);
-        }
-
         $plano ??= $this->relationLoaded('planoAssinatura')
             ? $this->planoAssinatura
             : $this->planoAssinatura()->first();
 
-        if ($plano === null) {
-            return null;
+        if ($cycle === AssinaturaCobranca::CYCLE_YEARLY) {
+            if ($this->preco_assinatura_anual !== null) {
+                return round((float) $this->preco_assinatura_anual, 2);
+            }
+
+            return $plano?->precoParaCiclo(AssinaturaCobranca::CYCLE_YEARLY);
         }
 
-        return round((float) $plano->preco_mensal, 2);
+        if ($this->preco_assinatura !== null) {
+            return round((float) $this->preco_assinatura, 2);
+        }
+
+        return $plano?->precoParaCiclo(AssinaturaCobranca::CYCLE_MONTHLY);
+    }
+
+    /**
+     * Preço mensal efetivo da escola: override da instituição, senão o do plano.
+     */
+    public function precoMensalEfetivo(?PlanoAssinatura $plano = null): ?float
+    {
+        return $this->precoEfetivo($plano, AssinaturaCobranca::CYCLE_MONTHLY);
     }
 
     public function aguardandoAtivacao(): bool

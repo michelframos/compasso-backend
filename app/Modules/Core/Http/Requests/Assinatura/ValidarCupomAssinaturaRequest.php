@@ -2,7 +2,9 @@
 
 namespace App\Modules\Core\Http\Requests\Assinatura;
 
+use App\Modules\Core\Models\AssinaturaCobranca;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 #[OA\Schema(
@@ -11,6 +13,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'codigo', type: 'string', example: 'BEMVINDO10'),
         new OA\Property(property: 'id_plano_assinatura', type: 'integer', example: 2),
+        new OA\Property(property: 'cycle', type: 'string', enum: ['MONTHLY', 'YEARLY'], example: 'MONTHLY'),
     ]
 )]
 class ValidarCupomAssinaturaRequest extends FormRequest
@@ -28,6 +31,7 @@ class ValidarCupomAssinaturaRequest extends FormRequest
         return [
             'codigo' => ['required', 'string', 'max:64'],
             'id_plano_assinatura' => ['required', 'integer', 'exists:planos_assinatura,id'],
+            'cycle' => ['nullable', 'string', Rule::in(AssinaturaCobranca::CYCLES)],
         ];
     }
 }

@@ -206,13 +206,16 @@ class PlatformInstituicaoSubscriptionTest extends TestCase
 
         $this->putJson("/api/platform/instituicoes/{$instituicao->id}", [
             'preco_assinatura' => '',
+            'preco_assinatura_anual' => 1599,
         ])
             ->assertOk()
-            ->assertJsonPath('data.preco_assinatura', null);
+            ->assertJsonPath('data.preco_assinatura', null)
+            ->assertJsonPath('data.preco_assinatura_anual', 1599);
 
         $instituicao->refresh();
         $this->assertNull($instituicao->preco_assinatura);
         $this->assertSame(199.0, $instituicao->precoMensalEfetivo($plano));
+        $this->assertSame(1599.0, $instituicao->precoEfetivo($plano, 'YEARLY'));
     }
 
     public function test_login_bloqueado_quando_instituicao_suspensa(): void

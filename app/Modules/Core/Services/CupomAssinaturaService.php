@@ -34,8 +34,13 @@ class CupomAssinaturaService
      *
      * @throws ValidationException
      */
-    public function validar(string $codigo, PlanoAssinatura $plano, int $idInstituicao, bool $bloquear = false): array
-    {
+    public function validar(
+        string $codigo,
+        PlanoAssinatura $plano,
+        int $idInstituicao,
+        bool $bloquear = false,
+        string $cycle = AssinaturaCobranca::CYCLE_MONTHLY,
+    ): array {
         if ($this->jaPossuiAssinatura($idInstituicao)) {
             throw $this->erro('Cupons só podem ser usados na primeira assinatura da escola.');
         }
@@ -71,7 +76,15 @@ class CupomAssinaturaService
         }
 
         $instituicao = Instituicao::query()->find($idInstituicao);
-        $precoOriginal = $instituicao?->precoMensalEfetivo($plano) ?? round((float) $plano->preco_mensal, 2);
+        $precoOriginal = $instituicao?->precoEfetivo($plano, $cycle);
+
+        if ($precoOriginal === null) {
+            throw $this->erro(
+                $cycle === AssinaturaCobranca::CYCLE_YEARLY
+                    ? 'Este plano não possui preço anual para aplicar o cupom.'
+                    : 'Este cupom não se aplica ao plano selecionado.'
+            );
+        }
 
         if ($precoOriginal < self::VALOR_MINIMO) {
             throw $this->erro('Este cupom não se aplica ao plano selecionado.');

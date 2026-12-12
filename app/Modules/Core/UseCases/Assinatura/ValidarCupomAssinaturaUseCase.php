@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\UseCases\Assinatura;
 
+use App\Modules\Core\Models\AssinaturaCobranca;
 use App\Modules\Core\Models\PlanoAssinatura;
 use App\Modules\Core\Services\CupomAssinaturaService;
 use App\Modules\Core\Support\InstituicaoContext;
@@ -19,7 +20,7 @@ class ValidarCupomAssinaturaUseCase
     /**
      * @return array{codigo: string, tipo: string, valor: float, preco_original: float, desconto: float, preco_final: float, duracao_meses: int|null}
      */
-    public function execute(string $codigo, int $idPlano): array
+    public function execute(string $codigo, int $idPlano, string $cycle = AssinaturaCobranca::CYCLE_MONTHLY): array
     {
         $instituicaoId = InstituicaoContext::id();
 
@@ -37,7 +38,7 @@ class ValidarCupomAssinaturaUseCase
             ]);
         }
 
-        $r = $this->cupons->validar($codigo, $plano, $instituicaoId);
+        $r = $this->cupons->validar($codigo, $plano, $instituicaoId, cycle: $cycle);
 
         return [
             'codigo' => $r['cupom']->codigo,

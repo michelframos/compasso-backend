@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Http\Resources;
 
+use App\Modules\Core\Models\AssinaturaCobranca;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use OpenApi\Attributes as OA;
@@ -66,7 +67,10 @@ class AssinaturaCobrancaResource extends JsonResource
                 'id' => $this->plano->id,
                 'slug' => $this->plano->slug,
                 'nome' => $this->plano->nome,
-                'preco' => (float) $this->plano->preco_mensal,
+                'preco' => $this->plano->precoParaCiclo($this->cycle ?: AssinaturaCobranca::CYCLE_MONTHLY)
+                    ?? (float) $this->plano->preco_mensal,
+                'preco_mensal' => (float) $this->plano->preco_mensal,
+                'preco_anual' => $this->plano->preco_anual !== null ? (float) $this->plano->preco_anual : null,
                 'limite_alunos' => $this->plano->limite_alunos,
             ]),
         ];

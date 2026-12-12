@@ -12,6 +12,13 @@ class UpdatePlatformPlanoAssinaturaRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->exists('preco_anual') && in_array($this->input('preco_anual'), ['', null], true)) {
+            $this->merge(['preco_anual' => null]);
+        }
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
@@ -31,6 +38,7 @@ class UpdatePlatformPlanoAssinaturaRequest extends FormRequest
             'nome' => ['sometimes', 'required', 'string', 'max:255'],
             'descricao' => ['nullable', 'string'],
             'preco_mensal' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'preco_anual' => ['nullable', 'numeric', 'min:0'],
             'limite_alunos' => ['nullable', 'integer', 'min:1'],
             'modulos' => ['sometimes', 'nullable', 'array'],
             'modulos.*' => ['string', 'in:'.implode(',', array_keys(config('platform.modulos_app', [])))],

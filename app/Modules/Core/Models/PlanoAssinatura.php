@@ -17,6 +17,7 @@ class PlanoAssinatura extends Model
         'nome',
         'descricao',
         'preco_mensal',
+        'preco_anual',
         'limite_alunos',
         'modulos',
         'ativo',
@@ -26,10 +27,23 @@ class PlanoAssinatura extends Model
     {
         return [
             'preco_mensal' => 'decimal:2',
+            'preco_anual' => 'decimal:2',
             'limite_alunos' => 'integer',
             'modulos' => 'array',
             'ativo' => 'boolean',
         ];
+    }
+
+    /**
+     * Preço de tabela para o ciclo informado (MONTHLY | YEARLY).
+     */
+    public function precoParaCiclo(string $cycle): ?float
+    {
+        if ($cycle === AssinaturaCobranca::CYCLE_YEARLY) {
+            return $this->preco_anual !== null ? round((float) $this->preco_anual, 2) : null;
+        }
+
+        return round((float) $this->preco_mensal, 2);
     }
 
     public function instituicoes(): HasMany

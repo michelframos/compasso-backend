@@ -97,6 +97,7 @@ class PlatformPlanoAssinaturaTest extends TestCase
             'nome' => 'Novo Plano',
             'descricao' => 'Descrição do plano',
             'preco_mensal' => 149.90,
+            'preco_anual' => 1499.00,
             'limite_alunos' => 120,
             'modulos' => ['leads', 'financeiro'],
             'ativo' => true,
@@ -105,12 +106,14 @@ class PlatformPlanoAssinaturaTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('data.slug', 'novo-plano')
             ->assertJsonPath('data.nome', 'Novo Plano')
+            ->assertJsonPath('data.preco_anual', 1499)
             ->assertJsonPath('data.ativo', true)
             ->assertJsonPath('data.modulos', ['leads', 'financeiro']);
 
         $this->assertDatabaseHas('planos_assinatura', [
             'slug' => 'novo-plano',
             'nome' => 'Novo Plano',
+            'preco_anual' => 1499.00,
         ]);
     }
 

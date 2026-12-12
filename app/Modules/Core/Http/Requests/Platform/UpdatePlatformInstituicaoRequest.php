@@ -29,8 +29,10 @@ class UpdatePlatformInstituicaoRequest extends FormRequest
             }
         }
 
-        if ($this->exists('preco_assinatura') && in_array($this->input('preco_assinatura'), ['', null], true)) {
-            $ajustes['preco_assinatura'] = null;
+        foreach (['preco_assinatura', 'preco_assinatura_anual'] as $campoPreco) {
+            if ($this->exists($campoPreco) && in_array($this->input($campoPreco), ['', null], true)) {
+                $ajustes[$campoPreco] = null;
+            }
         }
 
         if ($ajustes !== []) {
@@ -79,6 +81,7 @@ class UpdatePlatformInstituicaoRequest extends FormRequest
             ])],
             'id_plano_assinatura' => ['nullable', 'integer', 'exists:planos_assinatura,id'],
             'preco_assinatura' => ['nullable', 'numeric', 'min:0'],
+            'preco_assinatura_anual' => ['nullable', 'numeric', 'min:0'],
             'trial_ends_at' => ['nullable', 'date'],
             'trial_dias' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'usar_trial_padrao' => ['nullable', 'boolean'],

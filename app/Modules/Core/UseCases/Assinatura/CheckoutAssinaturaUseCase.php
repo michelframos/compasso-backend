@@ -24,7 +24,7 @@ class CheckoutAssinaturaUseCase
     ) {}
 
     /**
-     * @param  array{id_plano_assinatura: int, method: string, cupom?: ?string}  $data
+     * @param  array{id_plano_assinatura: int, method: string, cycle: string, cupom?: ?string}  $data
      */
     public function execute(User $user, array $data): AssinaturaCobranca
     {
@@ -39,6 +39,14 @@ class CheckoutAssinaturaUseCase
         if (! $this->gateway->isAvailable()) {
             throw ValidationException::withMessages([
                 'billing' => ['Assinatura online indisponível. Use a solicitação de plano para ativação manual.'],
+            ]);
+        }
+
+        $cycle = $data['cycle'] ?? AssinaturaCobranca::CYCLE_MONTHLY;
+
+        if (! in_array($cycle, AssinaturaCobranca::CYCLES, true)) {
+            throw ValidationException::withMessages([
+                'cycle' => ['Ciclo de cobrança inválido.'],
             ]);
         }
 
@@ -88,6 +96,14 @@ class CheckoutAssinaturaUseCase
             ]);
         }
 
+        $precoBase = $instituicao->precoEfetivo($plano, $cycle);
+
+        if ($precoBase === null) {
+            throw ValidationException::withMessages([
+                'cycle' => ['Este plano não possui preço anual. Escolha o ciclo mensal ou outro plano.'],
+            ]);
+        }
+
         $customer = $this->payloads->customer($instituicao, $user);
 
         $faltantes = array_diff_key(
@@ -104,14 +120,14 @@ class CheckoutAssinaturaUseCase
         $codigoCupom = trim((string) ($data['cupom'] ?? ''));
 
         if ($codigoCupom === '') {
-            return $this->criarAssinatura($instituicao, $plano, $customer, $data['method'], null);
+            return $this->criarAssinatura($instituicao, $plano, $customer, $data['method'], $cycle, null);
         }
 
         // A validação trava o cupom até o fim da transação para respeitar max_usos em checkouts simultâneos.
-        return DB::transaction(function () use ($codigoCupom, $plano, $instituicao, $customer, $data): AssinaturaCobranca {
-            $cupom = $this->cupons->validar($codigoCupom, $plano, $instituicao->id, bloquear: true);
+        return DB::transaction(function () use ($codigoCupom, $plano, $instituicao, $customer, $data, $cycle): AssinaturaCobranca {
+            $cupom = $this->cupons->validar($codigoCupom, $plano, $instituicao->id, bloquear: true, cycle: $cycle);
 
-            return $this->criarAssinatura($instituicao, $plano, $customer, $data['method'], $cupom);
+            return $this->criarAssinatura($instituicao, $plano, $customer, $data['method'], $cycle, $cupom);
         });
     }
 
@@ -124,14 +140,19 @@ class CheckoutAssinaturaUseCase
         PlanoAssinatura $plano,
         array $customer,
         string $method,
+        string $cycle,
         ?array $cupom,
     ): AssinaturaCobranca {
         $subscriberId = BillingPayloadBuilder::subscriberId($instituicao);
         $amount = $cupom !== null
             ? $cupom['preco_final']
-            : ($instituicao->precoMensalEfetivo($plano) ?? (float) $plano->preco_mensal);
+            : ($instituicao->precoEfetivo($plano, $cycle) ?? (float) $plano->preco_mensal);
 
         $descricao = 'Assinatura Compasso - plano '.$plano->nome;
+
+        if ($cycle === AssinaturaCobranca::CYCLE_YEARLY) {
+            $descricao .= ' (anual)';
+        }
 
         if ($cupom !== null) {
             $descricao .= ' (cupom '.$cupom['cupom']->codigo.')';
@@ -142,7 +163,7 @@ class CheckoutAssinaturaUseCase
             'customer_id' => $subscriberId,
             'amount' => $amount,
             'method' => $method,
-            'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+            'cycle' => $cycle,
             'next_due_date' => now()->toDateString(),
             'description' => $descricao,
             'retain_on_platform' => true,
@@ -157,7 +178,7 @@ class CheckoutAssinaturaUseCase
             'id_cupom' => $cupom['cupom']->id ?? null,
             'gateway_subscription_uuid' => $remota['id'] ?? $remota['uuid'] ?? null,
             'method' => $method,
-            'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+            'cycle' => $cycle,
             'amount' => $amount,
             'valor_original' => $cupom['preco_original'] ?? null,
             'valor_desconto' => $cupom['desconto'] ?? null,
