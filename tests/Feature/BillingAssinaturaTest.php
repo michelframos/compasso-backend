@@ -180,6 +180,50 @@ class BillingAssinaturaTest extends TestCase
         });
     }
 
+    public function test_checkout_usa_preco_assinatura_da_escola_quando_definido(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway();
+        $ctx = $this->criarInstituicaoComAdmin();
+
+        $plano = PlanoAssinatura::query()->findOrFail($this->planoId());
+        $this->assertSame(199.9, (float) $plano->preco_mensal);
+
+        $ctx['instituicao']->update([
+            'preco_assinatura' => 129.5,
+            'id_plano_assinatura' => $plano->id,
+        ]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $plano->id,
+                'method' => 'pix',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.amount', 129.5);
+
+        $this->assertDatabaseHas('assinaturas_cobranca', [
+            'id_instituicao' => $ctx['instituicao']->id,
+            'amount' => 129.5,
+        ]);
+
+        Http::assertSent(function (Request $request): bool {
+            if ($request->method() !== 'POST' || $request->url() !== self::GATEWAY.'/api/v1/subscriptions') {
+                return false;
+            }
+
+            return (float) $request['amount'] === 129.5;
+        });
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->getJson('/api/assinatura/atual')
+            ->assertOk()
+            ->assertJsonPath('data.plano.preco', 129.5);
+    }
+
     public function test_checkout_rejeita_assinatura_pendente_duplicada(): void
     {
         $this->seed(PlanoAssinaturaSeeder::class);

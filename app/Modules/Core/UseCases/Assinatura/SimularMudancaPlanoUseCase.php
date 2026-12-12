@@ -87,9 +87,9 @@ class SimularMudancaPlanoUseCase
             ]);
         }
 
-        // O ajuste usa o preço de tabela: o desconto de cupom não se transfere para o plano novo.
+        // Override da escola (ou preço de tabela): o desconto de cupom não se transfere para o plano novo.
         $precoAtual = (float) ($assinatura->valor_original ?? $assinatura->amount);
-        $precoNovo = (float) $plano->preco_mensal;
+        $precoNovo = $instituicao->precoMensalEfetivo($plano) ?? (float) $plano->preco_mensal;
 
         $fimPeriodo = Carbon::parse($assinatura->next_due_date->toDateString())->startOfDay();
         $inicioPeriodo = $fimPeriodo->copy()->subMonthNoOverflow();

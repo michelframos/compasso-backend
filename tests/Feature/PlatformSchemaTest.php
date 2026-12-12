@@ -35,6 +35,7 @@ class PlatformSchemaTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumns('instituicoes', [
             'id_plano_assinatura',
+            'preco_assinatura',
             'trial_ends_at',
             'trial_usa_padrao',
             'assinatura_inicia_em',

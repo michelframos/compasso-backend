@@ -60,7 +60,12 @@ class RestaurarPrecoAssinaturaCupomUseCase
             return null;
         }
 
-        $precoCheio = (float) ($atual->valor_original ?? $atual->plano?->preco_mensal ?? $atual->amount);
+        $precoCheio = (float) (
+            $atual->valor_original
+            ?? $instituicao->precoMensalEfetivo($atual->plano)
+            ?? $atual->plano?->preco_mensal
+            ?? $atual->amount
+        );
         $hoje = now()->startOfDay();
         $proximaCobranca = $atual->desconto_ate->copy()->startOfDay()->max($hoje);
         $subscriberId = BillingPayloadBuilder::subscriberId($instituicao);

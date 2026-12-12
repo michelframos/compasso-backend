@@ -89,7 +89,7 @@ class BillingAssinaturaController extends Controller
                 'id' => $plano->id,
                 'slug' => $plano->slug,
                 'nome' => $plano->nome,
-                'preco' => (float) $plano->preco_mensal,
+                'preco' => $instituicao->precoMensalEfetivo($plano) ?? (float) $plano->preco_mensal,
                 'limite_alunos' => $plano->limite_alunos,
             ],
             'cobranca' => $cobranca === null ? null : (new AssinaturaCobrancaResource($cobranca))->resolve(),

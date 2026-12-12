@@ -20,6 +20,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'razao_social', type: 'string', nullable: true),
         new OA\Property(property: 'cnpj', type: 'string', example: '11.222.333/0001-81'),
         new OA\Property(property: 'id_plano_assinatura', type: 'integer', nullable: true),
+        new OA\Property(property: 'preco_assinatura', type: 'number', format: 'float', nullable: true),
         new OA\Property(property: 'trial_ends_at', type: 'string', format: 'date-time', nullable: true),
         new OA\Property(property: 'trial_dias', type: 'integer', nullable: true, example: 30),
         new OA\Property(property: 'usar_trial_padrao', type: 'boolean', nullable: true),
@@ -53,6 +54,10 @@ class StorePlatformInstituicaoRequest extends FormRequest
             }
         }
 
+        if ($this->exists('preco_assinatura') && in_array($this->input('preco_assinatura'), ['', null], true)) {
+            $ajustes['preco_assinatura'] = null;
+        }
+
         if ($ajustes !== []) {
             $this->merge($ajustes);
         }
@@ -81,6 +86,7 @@ class StorePlatformInstituicaoRequest extends FormRequest
                 Instituicao::STATUS_SUSPENSO,
             ])],
             'id_plano_assinatura' => ['nullable', 'integer', 'exists:planos_assinatura,id'],
+            'preco_assinatura' => ['nullable', 'numeric', 'min:0'],
             'trial_ends_at' => ['nullable', 'date'],
             'trial_dias' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'usar_trial_padrao' => ['nullable', 'boolean'],

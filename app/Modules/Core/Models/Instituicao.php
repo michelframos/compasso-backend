@@ -58,6 +58,7 @@ class Instituicao extends Model
         'id_cidade',
         'status',
         'id_plano_assinatura',
+        'preco_assinatura',
         'trial_ends_at',
         'trial_usa_padrao',
         'assinatura_inicia_em',
@@ -86,6 +87,7 @@ class Instituicao extends Model
     protected function casts(): array
     {
         return [
+            'preco_assinatura' => 'decimal:2',
             'trial_ends_at' => 'datetime',
             'trial_usa_padrao' => 'boolean',
             'assinatura_inicia_em' => 'date',
@@ -102,6 +104,26 @@ class Instituicao extends Model
             'quantidade_parcelas_mensalidade' => 'integer',
             'meios_cobranca_online' => 'array',
         ];
+    }
+
+    /**
+     * Preço mensal efetivo da escola: override da instituição, senão o do plano.
+     */
+    public function precoMensalEfetivo(?PlanoAssinatura $plano = null): ?float
+    {
+        if ($this->preco_assinatura !== null) {
+            return round((float) $this->preco_assinatura, 2);
+        }
+
+        $plano ??= $this->relationLoaded('planoAssinatura')
+            ? $this->planoAssinatura
+            : $this->planoAssinatura()->first();
+
+        if ($plano === null) {
+            return null;
+        }
+
+        return round((float) $plano->preco_mensal, 2);
     }
 
     public function aguardandoAtivacao(): bool

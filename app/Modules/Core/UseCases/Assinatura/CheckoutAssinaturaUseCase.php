@@ -127,7 +127,9 @@ class CheckoutAssinaturaUseCase
         ?array $cupom,
     ): AssinaturaCobranca {
         $subscriberId = BillingPayloadBuilder::subscriberId($instituicao);
-        $amount = $cupom !== null ? $cupom['preco_final'] : (float) $plano->preco_mensal;
+        $amount = $cupom !== null
+            ? $cupom['preco_final']
+            : ($instituicao->precoMensalEfetivo($plano) ?? (float) $plano->preco_mensal);
 
         $descricao = 'Assinatura Compasso - plano '.$plano->nome;
 

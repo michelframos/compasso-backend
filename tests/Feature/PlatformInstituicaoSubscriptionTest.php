@@ -169,6 +169,52 @@ class PlatformInstituicaoSubscriptionTest extends TestCase
             ->assertJsonPath('data.acesso_bloqueado', false);
     }
 
+    public function test_cria_e_atualiza_escola_com_preco_assinatura_override(): void
+    {
+        Sanctum::actingAs($this->criarSuperAdmin());
+
+        $plano = PlanoAssinatura::create([
+            'slug' => 'pro-override',
+            'nome' => 'Pro Override',
+            'preco_mensal' => 199,
+            'ativo' => true,
+        ]);
+
+        $response = $this->postJson('/api/platform/instituicoes', array_merge([
+            'slug' => 'escola-preco-custom',
+            'nome_fantasia' => 'Escola Preço Custom',
+            'id_plano_assinatura' => $plano->id,
+            'preco_assinatura' => 149.9,
+        ], $this->adminPayload('escola-preco-custom')));
+
+        $response->assertCreated()
+            ->assertJsonPath('data.preco_assinatura', 149.9)
+            ->assertJsonPath('data.id_plano_assinatura', $plano->id);
+
+        $instituicao = Instituicao::where('slug', 'escola-preco-custom')->firstOrFail();
+        $this->assertSame('149.90', $instituicao->preco_assinatura);
+        $this->assertSame(149.9, $instituicao->precoMensalEfetivo($plano));
+
+        $this->putJson("/api/platform/instituicoes/{$instituicao->id}", [
+            'preco_assinatura' => 129.5,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.preco_assinatura', 129.5);
+
+        $instituicao->refresh();
+        $this->assertSame(129.5, $instituicao->precoMensalEfetivo($plano));
+
+        $this->putJson("/api/platform/instituicoes/{$instituicao->id}", [
+            'preco_assinatura' => '',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.preco_assinatura', null);
+
+        $instituicao->refresh();
+        $this->assertNull($instituicao->preco_assinatura);
+        $this->assertSame(199.0, $instituicao->precoMensalEfetivo($plano));
+    }
+
     public function test_login_bloqueado_quando_instituicao_suspensa(): void
     {
         $instituicao = Instituicao::where('slug', 'default')->first();

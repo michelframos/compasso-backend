@@ -70,7 +70,8 @@ class CupomAssinaturaService
             throw $this->erro('Sua escola já utilizou este cupom.');
         }
 
-        $precoOriginal = round((float) $plano->preco_mensal, 2);
+        $instituicao = Instituicao::query()->find($idInstituicao);
+        $precoOriginal = $instituicao?->precoMensalEfetivo($plano) ?? round((float) $plano->preco_mensal, 2);
 
         if ($precoOriginal < self::VALOR_MINIMO) {
             throw $this->erro('Este cupom não se aplica ao plano selecionado.');
