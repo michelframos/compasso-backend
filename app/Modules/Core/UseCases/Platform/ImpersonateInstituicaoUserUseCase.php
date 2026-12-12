@@ -43,15 +43,21 @@ class ImpersonateInstituicaoUserUseCase
             ]);
         }
 
-        $pertence = InstituicaoUsuario::query()
+        $membership = InstituicaoUsuario::query()
             ->where('id_instituicao', $instituicao->id)
             ->where('id_usuario', $targetUser->id)
             ->where('status', InstituicaoUsuario::STATUS_ATIVO)
-            ->exists();
+            ->first();
 
-        if (! $pertence) {
+        if (! $membership) {
             throw ValidationException::withMessages([
                 'user_id' => ['Usuário não pertence a esta instituição.'],
+            ]);
+        }
+
+        if ($membership->role !== 'admin') {
+            throw ValidationException::withMessages([
+                'user_id' => ['Só é permitido entrar como administrador da escola.'],
             ]);
         }
 

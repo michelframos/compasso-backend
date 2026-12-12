@@ -112,6 +112,7 @@ class PlatformInstituicaoController extends Controller
             $instituicao,
             search: $request->get('search'),
             perPage: (int) $request->get('per_page', 15),
+            role: $request->get('role'),
         );
 
         return PlatformInstituicaoUsuarioResource::collection($usuarios);

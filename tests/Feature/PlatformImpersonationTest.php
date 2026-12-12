@@ -91,6 +91,30 @@ class PlatformImpersonationTest extends TestCase
             ->assertJsonValidationErrors(['user_id']);
     }
 
+    public function test_nao_impersona_usuario_que_nao_e_admin(): void
+    {
+        Sanctum::actingAs($this->criarSuperAdmin());
+
+        $instituicao = Instituicao::where('slug', 'default')->first();
+        $secretaria = User::factory()->create([
+            'email' => 'secretaria-imp@test.com',
+            'role' => 'secretaria',
+        ]);
+
+        InstituicaoUsuario::create([
+            'id_instituicao' => $instituicao->id,
+            'id_usuario' => $secretaria->id,
+            'role' => 'secretaria',
+            'status' => InstituicaoUsuario::STATUS_ATIVO,
+        ]);
+
+        $this->postJson("/api/platform/instituicoes/{$instituicao->id}/impersonate", [
+            'user_id' => $secretaria->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id']);
+    }
+
     public function test_nao_impersona_outro_super_admin(): void
     {
         Sanctum::actingAs($this->criarSuperAdmin());

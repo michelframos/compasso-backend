@@ -68,6 +68,36 @@ class PlatformInstituicaoUsuariosTest extends TestCase
         $this->assertSame('busca-unica@test.com', $response->json('data.0.email'));
     }
 
+    public function test_lista_usuarios_filtra_por_role(): void
+    {
+        Sanctum::actingAs($this->criarSuperAdmin());
+
+        $instituicao = Instituicao::where('slug', 'default')->first();
+
+        $admin = User::factory()->create(['email' => 'admin-filtro@test.com', 'nome' => 'Admin Filtro']);
+        InstituicaoUsuario::create([
+            'id_instituicao' => $instituicao->id,
+            'id_usuario' => $admin->id,
+            'role' => 'admin',
+            'status' => InstituicaoUsuario::STATUS_ATIVO,
+        ]);
+
+        $secretaria = User::factory()->create(['email' => 'secretaria-filtro@test.com', 'nome' => 'Secretaria Filtro']);
+        InstituicaoUsuario::create([
+            'id_instituicao' => $instituicao->id,
+            'id_usuario' => $secretaria->id,
+            'role' => 'secretaria',
+            'status' => InstituicaoUsuario::STATUS_ATIVO,
+        ]);
+
+        $response = $this->getJson("/api/platform/instituicoes/{$instituicao->id}/usuarios?role=admin");
+
+        $response->assertOk();
+        $emails = collect($response->json('data'))->pluck('email');
+        $this->assertTrue($emails->contains('admin-filtro@test.com'));
+        $this->assertFalse($emails->contains('secretaria-filtro@test.com'));
+    }
+
     public function test_usuario_comum_nao_lista_usuarios_platform(): void
     {
         $user = User::factory()->create(['role' => 'admin', 'is_super_admin' => false]);
