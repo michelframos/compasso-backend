@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Models\InstituicaoUsuario;
 use App\Modules\Core\Models\PlanoAssinatura;
+use App\Modules\Core\Support\PlatformSettings;
+use App\Modules\Pessoas\Models\Aluno;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
@@ -183,7 +185,7 @@ class PlatformInstituicaoSubscriptionTest extends TestCase
             ->assertJsonPath('code', 'institution_suspended');
     }
 
-    public function test_login_bloqueado_quando_trial_expirado(): void
+    public function test_login_permitido_quando_trial_expirado_com_poucos_alunos(): void
     {
         $instituicao = Instituicao::where('slug', 'default')->first();
         $instituicao->update([
@@ -197,9 +199,63 @@ class PlatformInstituicaoSubscriptionTest extends TestCase
             'email' => $user->email,
             'password' => 'password',
             'tenant_slug' => 'default',
+        ])->assertOk();
+    }
+
+    public function test_login_bloqueado_quando_trial_expirado_e_limite_alunos_atingido(): void
+    {
+        app(PlatformSettings::class)->set(PlatformSettings::MAX_ALUNOS_SEM_PLANO_PAGO, '1');
+
+        $instituicao = Instituicao::where('slug', 'default')->first();
+        $instituicao->update([
+            'trial_ends_at' => now()->subDay(),
+            'assinatura_status' => Instituicao::ASSINATURA_TRIALING,
+        ]);
+
+        Aluno::query()->create([
+            'id_usuario' => User::factory()->create([
+                'email' => 'aluno-limite-gratuidade@test.com',
+                'role' => 'aluno',
+            ])->id,
+            'id_instituicao' => $instituicao->id,
+        ]);
+
+        $user = $this->criarUsuarioNaInstituicao($instituicao, 'trial-exp-limite@test.com');
+
+        $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'tenant_slug' => 'default',
         ])
             ->assertForbidden()
             ->assertJsonPath('code', 'subscription_inactive');
+    }
+
+    public function test_login_permitido_com_trial_valido_mesmo_com_limite_alunos_atingido(): void
+    {
+        app(PlatformSettings::class)->set(PlatformSettings::MAX_ALUNOS_SEM_PLANO_PAGO, '1');
+
+        $instituicao = Instituicao::where('slug', 'default')->first();
+        $instituicao->update([
+            'trial_ends_at' => now()->addDays(7),
+            'assinatura_status' => Instituicao::ASSINATURA_TRIALING,
+        ]);
+
+        Aluno::query()->create([
+            'id_usuario' => User::factory()->create([
+                'email' => 'aluno-trial-ok@test.com',
+                'role' => 'aluno',
+            ])->id,
+            'id_instituicao' => $instituicao->id,
+        ]);
+
+        $user = $this->criarUsuarioNaInstituicao($instituicao, 'trial-ok-limite@test.com');
+
+        $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'tenant_slug' => 'default',
+        ])->assertOk();
     }
 
     public function test_login_permitido_com_assinatura_ativa_mesmo_apos_trial(): void

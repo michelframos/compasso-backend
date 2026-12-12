@@ -104,6 +104,11 @@ class PlatformSchemaTest extends TestCase
         $this->assertSame(14, config('platform.default_trial_days'));
     }
 
+    public function test_platform_config_max_alunos_sem_plano_pago(): void
+    {
+        $this->assertSame(30, config('platform.max_alunos_sem_plano_pago'));
+    }
+
     public function test_platform_impersonation_log_model_persiste(): void
     {
         $superAdmin = User::factory()->create(['is_super_admin' => true]);

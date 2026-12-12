@@ -7,6 +7,8 @@ use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Models\InstituicaoUsuario;
 use App\Modules\Core\Models\PersonalAccessToken;
 use App\Modules\Core\Support\InstituicaoContext;
+use App\Modules\Core\Support\PlatformSettings;
+use App\Modules\Pessoas\Models\Aluno;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -258,6 +260,8 @@ class InstituicaoAuthTest extends TestCase
 
     public function test_login_bloqueado_com_regularizacao_emite_token_restrito(): void
     {
+        app(PlatformSettings::class)->set(PlatformSettings::MAX_ALUNOS_SEM_PLANO_PAGO, '1');
+
         $user = $this->criarUsuarioComInstituicao('regularizar@test.com');
         $instituicao = Instituicao::where('slug', 'default')->firstOrFail();
         $instituicao->update([
@@ -267,7 +271,15 @@ class InstituicaoAuthTest extends TestCase
             'ativada_em' => now(),
         ]);
 
-        // Sem regularização: 403 como antes.
+        Aluno::query()->create([
+            'id_usuario' => User::factory()->create([
+                'email' => 'aluno-regularizar@test.com',
+                'role' => 'aluno',
+            ])->id,
+            'id_instituicao' => $instituicao->id,
+        ]);
+
+        // Sem regularização: 403 (trial expirado + limite de alunos atingido).
         $this->postJson('/api/login', [
             'email' => $user->email,
             'password' => 'password',

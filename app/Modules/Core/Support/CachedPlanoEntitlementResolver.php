@@ -21,13 +21,14 @@ class CachedPlanoEntitlementResolver implements PlanoEntitlementResolverInterfac
     public function __construct(
         private readonly PlanoEntitlementResolverInterface $resolver,
         private readonly Cache $cache,
+        private readonly PlatformSettings $settings,
     ) {}
 
-    public static function chave(int $instituicaoId, mixed $updatedAt): string
+    public static function chave(int $instituicaoId, mixed $updatedAt, int $maxAlunosSemPlanoPago): string
     {
         $versao = $updatedAt ? Carbon::parse($updatedAt)->getTimestamp() : 0;
 
-        return "entitlements:v2:{$instituicaoId}:{$versao}";
+        return "entitlements:v3:{$instituicaoId}:{$versao}:{$maxAlunosSemPlanoPago}";
     }
 
     public function resolve(Instituicao $instituicao): array
@@ -36,8 +37,10 @@ class CachedPlanoEntitlementResolver implements PlanoEntitlementResolverInterfac
             return $this->resolver->resolve($instituicao);
         }
 
+        $maxAlunos = $this->settings->maxAlunosSemPlanoPago();
+
         return $this->cache->remember(
-            self::chave($instituicao->getKey(), $instituicao->updated_at),
+            self::chave($instituicao->getKey(), $instituicao->updated_at, $maxAlunos),
             $this->ttl($instituicao),
             fn () => $this->resolver->resolve($instituicao),
         );
@@ -45,8 +48,9 @@ class CachedPlanoEntitlementResolver implements PlanoEntitlementResolverInterfac
 
     public function esquecer(Instituicao $instituicao): void
     {
-        $this->cache->forget(self::chave($instituicao->getKey(), $instituicao->updated_at));
-        $this->cache->forget(self::chave($instituicao->getKey(), $instituicao->getOriginal('updated_at')));
+        $maxAlunos = $this->settings->maxAlunosSemPlanoPago();
+        $this->cache->forget(self::chave($instituicao->getKey(), $instituicao->updated_at, $maxAlunos));
+        $this->cache->forget(self::chave($instituicao->getKey(), $instituicao->getOriginal('updated_at'), $maxAlunos));
     }
 
     public function modulos(Instituicao $instituicao): array

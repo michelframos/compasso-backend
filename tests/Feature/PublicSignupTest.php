@@ -88,8 +88,9 @@ class PublicSignupTest extends TestCase
         $response = $this->getJson('/api/public/config');
 
         $response->assertOk()
-            ->assertJsonStructure(['default_trial_days'])
-            ->assertJsonPath('default_trial_days', 14);
+            ->assertJsonStructure(['default_trial_days', 'max_alunos_sem_plano_pago'])
+            ->assertJsonPath('default_trial_days', 14)
+            ->assertJsonPath('max_alunos_sem_plano_pago', 30);
     }
 
     public function test_signup_cria_instituicao_admin_e_retorna_token(): void

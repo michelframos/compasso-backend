@@ -15,6 +15,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Máximo de alunos sem plano pago
+    |--------------------------------------------------------------------------
+    |
+    | Teto de alunos na gratuidade. A assinatura paga só é exigida no acesso
+    | quando os dias de trial E este número forem atingidos juntos.
+    |
+    */
+
+    'max_alunos_sem_plano_pago' => (int) env('PLATFORM_MAX_ALUNOS_SEM_PLANO_PAGO', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | Módulos do app (entitlements por plano)
     |--------------------------------------------------------------------------
     |

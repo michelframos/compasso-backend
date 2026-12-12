@@ -10,6 +10,7 @@ use App\Modules\Core\Http\Resources\PublicDepoimentoResource;
 use App\Modules\Core\Http\Resources\PublicPlanoResource;
 use App\Modules\Core\Http\Resources\PublicSiteModuloResource;
 use App\Modules\Core\Models\PlanoAssinatura;
+use App\Modules\Core\Support\PlatformSettings;
 use App\Modules\Core\Support\PlatformTrialResolver;
 use App\Modules\Core\UseCases\Public\PublicSignupUseCase;
 use OpenApi\Attributes as OA;
@@ -18,6 +19,7 @@ class PublicController extends Controller
 {
     public function __construct(
         private readonly PlatformTrialResolver $trialResolver,
+        private readonly PlatformSettings $settings,
         private readonly PublicSignupUseCase $signup,
         private readonly DepoimentoRepositoryInterface $depoimentos,
         private readonly SiteModuloRepositoryInterface $modulos,
@@ -78,6 +80,7 @@ class PublicController extends Controller
     {
         return response()->json([
             'default_trial_days' => $this->trialResolver->defaultTrialDays(),
+            'max_alunos_sem_plano_pago' => $this->settings->maxAlunosSemPlanoPago(),
         ]);
     }
 

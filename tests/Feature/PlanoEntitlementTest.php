@@ -9,6 +9,7 @@ use App\Modules\Core\Models\InstituicaoUsuario;
 use App\Modules\Core\Models\PlanoAssinatura;
 use App\Modules\Core\Support\CachedPlanoEntitlementResolver;
 use App\Modules\Core\Support\InstituicaoContext;
+use App\Modules\Core\Support\PlatformSettings;
 use App\Modules\Pessoas\Models\Aluno;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -196,6 +197,65 @@ class PlanoEntitlementTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['limite_alunos']);
+    }
+
+    public function test_gratuidade_aplica_limite_global_de_alunos(): void
+    {
+        app(PlatformSettings::class)->set(PlatformSettings::MAX_ALUNOS_SEM_PLANO_PAGO, '2');
+
+        $instituicao = Instituicao::query()->create([
+            'slug' => 'escola-gratuidade-limite',
+            'nome_fantasia' => 'Escola Gratuidade Limite',
+            'status' => Instituicao::STATUS_ATIVO,
+            'assinatura_status' => Instituicao::ASSINATURA_TRIALING,
+            'trial_ends_at' => now()->addDays(7),
+        ]);
+
+        [, $token] = $this->criarAdmin($instituicao, 'admin-gratuidade-limite@test.com');
+
+        $resolver = app(PlanoEntitlementResolverInterface::class);
+        $this->assertSame(2, $resolver->limiteAlunos($instituicao));
+
+        InstituicaoContext::setFromModel($instituicao);
+        foreach (['a', 'b'] as $suffix) {
+            Aluno::query()->create([
+                'id_usuario' => User::factory()->create([
+                    'email' => "aluno-{$suffix}@gratuidade.test",
+                    'role' => 'aluno',
+                ])->id,
+                'id_instituicao' => $instituicao->id,
+            ]);
+        }
+        InstituicaoContext::clear();
+
+        $this->withToken($token)
+            ->withHeader('X-Tenant-Slug', $instituicao->slug)
+            ->postJson('/api/alunos', [
+                'nome' => 'Aluno Extra',
+                'email' => 'aluno-extra@gratuidade.test',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['limite_alunos']);
+    }
+
+    public function test_trial_expirado_com_poucos_alunos_mantem_modulos(): void
+    {
+        app(PlatformSettings::class)->set(PlatformSettings::MAX_ALUNOS_SEM_PLANO_PAGO, '10');
+
+        $instituicao = Instituicao::query()->create([
+            'slug' => 'escola-trial-exp-ok',
+            'nome_fantasia' => 'Escola Trial Exp Ok',
+            'status' => Instituicao::STATUS_ATIVO,
+            'assinatura_status' => Instituicao::ASSINATURA_TRIALING,
+            'trial_ends_at' => now()->subDay(),
+        ]);
+
+        $resolver = app(PlanoEntitlementResolverInterface::class);
+        $resolved = $resolver->resolve($instituicao);
+
+        $this->assertFalse($resolved['em_trial']);
+        $this->assertSame(10, $resolved['limite_alunos']);
+        $this->assertContains('financeiro', $resolved['modulos']);
     }
 
     public function test_public_planos_inclui_labels_dos_modulos_nas_features(): void

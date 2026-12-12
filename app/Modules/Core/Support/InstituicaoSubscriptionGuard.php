@@ -3,9 +3,14 @@
 namespace App\Modules\Core\Support;
 
 use App\Modules\Core\Models\Instituicao;
+use App\Modules\Pessoas\Models\Aluno;
 
 class InstituicaoSubscriptionGuard
 {
+    public function __construct(
+        private readonly PlatformSettings $settings,
+    ) {}
+
     public function isBlocked(Instituicao $instituicao): bool
     {
         return $this->check($instituicao) !== null;
@@ -32,9 +37,9 @@ class InstituicaoSubscriptionGuard
             );
         }
 
-        if ($this->trialExpiradoSemPlanoAtivo($instituicao)) {
+        if ($this->gratuidadeEsgotadaSemPlanoAtivo($instituicao)) {
             return $this->blockedResponse(
-                'O período de gratuidade expirou. Regularize a assinatura para continuar.',
+                'A gratuidade esgotou (prazo e limite de alunos). Regularize a assinatura para continuar.',
                 'subscription_inactive',
                 $instituicao,
             );
@@ -43,16 +48,49 @@ class InstituicaoSubscriptionGuard
         return null;
     }
 
-    private function trialExpiradoSemPlanoAtivo(Instituicao $instituicao): bool
+    /**
+     * Assinatura paga só é exigida quando o trial por dias E o teto de alunos
+     * gratuitos foram atingidos juntos (sem plano active/past_due).
+     */
+    private function gratuidadeEsgotadaSemPlanoAtivo(Instituicao $instituicao): bool
     {
+        if ($this->temPlanoPago($instituicao)) {
+            return false;
+        }
+
         if (! $this->trialExpirado($instituicao)) {
             return false;
         }
 
-        return ! in_array($instituicao->assinatura_status, [
+        return $this->contarAlunos($instituicao) >= $this->settings->maxAlunosSemPlanoPago();
+    }
+
+    public function temPlanoPago(Instituicao $instituicao): bool
+    {
+        return in_array($instituicao->assinatura_status, [
             Instituicao::ASSINATURA_ACTIVE,
             Instituicao::ASSINATURA_PAST_DUE,
         ], true);
+    }
+
+    /**
+     * Ainda na gratuidade: sem plano pago e ainda não atingiu (dias expirados E alunos >= N).
+     */
+    public function emGratuidade(Instituicao $instituicao): bool
+    {
+        if ($this->temPlanoPago($instituicao)) {
+            return false;
+        }
+
+        if ($instituicao->assinatura_status === Instituicao::ASSINATURA_CANCELED) {
+            return false;
+        }
+
+        if ($instituicao->status === Instituicao::STATUS_SUSPENSO) {
+            return false;
+        }
+
+        return ! $this->gratuidadeEsgotadaSemPlanoAtivo($instituicao);
     }
 
     public function emTrial(Instituicao $instituicao): bool
@@ -66,6 +104,14 @@ class InstituicaoSubscriptionGuard
     {
         return $instituicao->trial_ends_at !== null
             && $instituicao->trial_ends_at->isPast();
+    }
+
+    public function contarAlunos(Instituicao $instituicao): int
+    {
+        return (int) Aluno::query()
+            ->withoutGlobalScopes()
+            ->where('id_instituicao', $instituicao->id)
+            ->count();
     }
 
     /**

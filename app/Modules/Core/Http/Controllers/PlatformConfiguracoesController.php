@@ -55,6 +55,10 @@ class PlatformConfiguracoesController extends Controller
             $data['default_trial_days'] = (string) $data['default_trial_days'];
         }
 
+        if (array_key_exists('max_alunos_sem_plano_pago', $data)) {
+            $data['max_alunos_sem_plano_pago'] = (string) $data['max_alunos_sem_plano_pago'];
+        }
+
         $billing = [];
 
         if (array_key_exists('billing_gateway_url', $data)) {
@@ -128,6 +132,7 @@ class PlatformConfiguracoesController extends Controller
     {
         return [
             'default_trial_days' => $this->trialResolver->defaultTrialDays(),
+            'max_alunos_sem_plano_pago' => $this->settings->maxAlunosSemPlanoPago(),
             'email_cadastro_assunto' => $this->settings->emailCadastroAssunto(),
             'email_cadastro_corpo' => $this->settings->emailCadastroCorpo(),
             'contato_email_destino' => $this->settings->contatoEmailDestino(),
