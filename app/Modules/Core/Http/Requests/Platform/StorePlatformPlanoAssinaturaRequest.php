@@ -13,6 +13,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'nome', type: 'string', example: 'Profissional'),
         new OA\Property(property: 'descricao', type: 'string', nullable: true),
         new OA\Property(property: 'preco_mensal', type: 'number', format: 'float', example: 199.9),
+        new OA\Property(property: 'preco_anual', type: 'number', format: 'float', nullable: true, example: 1999.0),
         new OA\Property(property: 'limite_alunos', type: 'integer', nullable: true, example: 500),
         new OA\Property(
             property: 'modulos',
@@ -30,6 +31,13 @@ class StorePlatformPlanoAssinaturaRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->exists('preco_anual') && in_array($this->input('preco_anual'), ['', null], true)) {
+            $this->merge(['preco_anual' => null]);
+        }
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
@@ -42,6 +50,7 @@ class StorePlatformPlanoAssinaturaRequest extends FormRequest
             'nome' => ['required', 'string', 'max:255'],
             'descricao' => ['nullable', 'string'],
             'preco_mensal' => ['required', 'numeric', 'min:0'],
+            'preco_anual' => ['nullable', 'numeric', 'min:0'],
             'limite_alunos' => ['nullable', 'integer', 'min:1'],
             'modulos' => ['nullable', 'array'],
             'modulos.*' => ['string', 'in:'.implode(',', $modulosKeys)],

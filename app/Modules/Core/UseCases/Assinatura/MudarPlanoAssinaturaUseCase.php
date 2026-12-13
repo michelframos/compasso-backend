@@ -54,12 +54,14 @@ class MudarPlanoAssinaturaUseCase
         $ajusteUuid = null;
 
         try {
+            $cycle = $simulacao['cycle'] ?? ($atual->cycle ?: AssinaturaCobranca::CYCLE_MONTHLY);
+
             $remota = $this->gateway->createSubscription([
                 'subscriber_id' => $subscriberId,
                 'customer_id' => $subscriberId,
                 'amount' => $simulacao['preco_novo'],
                 'method' => $atual->method,
-                'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+                'cycle' => $cycle,
                 'next_due_date' => $simulacao['proxima_cobranca'],
                 'description' => 'Assinatura Compasso - plano '.$plano->nome,
                 'retain_on_platform' => true,
@@ -87,7 +89,7 @@ class MudarPlanoAssinaturaUseCase
                 $this->gateway->cancelSubscription($atual->gateway_subscription_uuid);
             }
 
-            return DB::transaction(function () use ($atual, $instituicao, $plano, $simulacao, $remota, $customer, $novaSubscriptionUuid, $ajusteUuid): AssinaturaCobranca {
+            return DB::transaction(function () use ($atual, $instituicao, $plano, $simulacao, $remota, $customer, $novaSubscriptionUuid, $ajusteUuid, $cycle): AssinaturaCobranca {
                 $atual->forceFill([
                     'status' => AssinaturaCobranca::STATUS_CANCELED,
                     'invoice_url' => null,
@@ -98,7 +100,7 @@ class MudarPlanoAssinaturaUseCase
                     'id_plano_assinatura' => $plano->id,
                     'gateway_subscription_uuid' => $novaSubscriptionUuid,
                     'method' => $atual->method,
-                    'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+                    'cycle' => $cycle,
                     'amount' => $simulacao['preco_novo'],
                     'status' => AssinaturaCobranca::STATUS_ACTIVE,
                     'next_due_date' => $remota['next_due_date'] ?? $simulacao['proxima_cobranca'],

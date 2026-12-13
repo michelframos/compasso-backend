@@ -158,7 +158,7 @@ class BillingAssinaturaTest extends TestCase
             'gateway_subscription_uuid' => self::SUB_UUID,
             'method' => 'pix',
             'status' => AssinaturaCobranca::STATUS_PENDING,
-            'customer_email' => 'admin@escola-billing.test',
+            'customer_email' => 'financeiro@escola-billing.test',
         ]);
 
         $subscriberId = 'instituicao:'.$ctx['instituicao']->id;
@@ -175,9 +175,121 @@ class BillingAssinaturaTest extends TestCase
                 && (float) $request['amount'] === 199.9
                 && $request['cycle'] === 'MONTHLY'
                 && $request['customer']['name'] === 'Escola Billing LTDA'
-                && $request['customer']['email'] === 'admin@escola-billing.test'
+                && $request['customer']['email'] === 'financeiro@escola-billing.test'
                 && $request['customer']['cpf_cnpj'] === '11222333000181';
         });
+    }
+
+    public function test_checkout_usa_preco_assinatura_da_escola_quando_definido(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway();
+        $ctx = $this->criarInstituicaoComAdmin();
+
+        $plano = PlanoAssinatura::query()->findOrFail($this->planoId());
+        $this->assertSame(199.9, (float) $plano->preco_mensal);
+
+        $ctx['instituicao']->update([
+            'preco_assinatura' => 129.5,
+            'id_plano_assinatura' => $plano->id,
+        ]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $plano->id,
+                'method' => 'pix',
+                'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.amount', 129.5);
+
+        $this->assertDatabaseHas('assinaturas_cobranca', [
+            'id_instituicao' => $ctx['instituicao']->id,
+            'amount' => 129.5,
+        ]);
+
+        Http::assertSent(function (Request $request): bool {
+            if ($request->method() !== 'POST' || $request->url() !== self::GATEWAY.'/api/v1/subscriptions') {
+                return false;
+            }
+
+            return (float) $request['amount'] === 129.5;
+        });
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->getJson('/api/assinatura/atual')
+            ->assertOk()
+            ->assertJsonPath('data.plano.preco', 129.5);
+    }
+
+    public function test_checkout_yearly_usa_preco_anual_e_override(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway();
+        $ctx = $this->criarInstituicaoComAdmin();
+
+        $plano = PlanoAssinatura::query()->findOrFail($this->planoId());
+        $plano->update(['preco_anual' => 1999.0]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $plano->id,
+                'method' => 'pix',
+                'cycle' => AssinaturaCobranca::CYCLE_YEARLY,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.amount', 1999)
+            ->assertJsonPath('data.cycle', AssinaturaCobranca::CYCLE_YEARLY);
+
+        AssinaturaCobranca::query()->delete();
+
+        $ctx['instituicao']->update(['preco_assinatura_anual' => 1599.5]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $plano->id,
+                'method' => 'pix',
+                'cycle' => AssinaturaCobranca::CYCLE_YEARLY,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.amount', 1599.5)
+            ->assertJsonPath('data.cycle', AssinaturaCobranca::CYCLE_YEARLY);
+
+        Http::assertSent(function (Request $request): bool {
+            if ($request->method() !== 'POST' || $request->url() !== self::GATEWAY.'/api/v1/subscriptions') {
+                return false;
+            }
+
+            return (float) $request['amount'] === 1599.5
+                && $request['cycle'] === AssinaturaCobranca::CYCLE_YEARLY;
+        });
+    }
+
+    public function test_checkout_yearly_rejeita_plano_sem_preco_anual(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway();
+        $ctx = $this->criarInstituicaoComAdmin();
+
+        $plano = PlanoAssinatura::query()->findOrFail($this->planoId());
+        $plano->update(['preco_anual' => null]);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/checkout', [
+                'id_plano_assinatura' => $plano->id,
+                'method' => 'pix',
+                'cycle' => AssinaturaCobranca::CYCLE_YEARLY,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['cycle']);
     }
 
     public function test_checkout_rejeita_assinatura_pendente_duplicada(): void

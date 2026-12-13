@@ -23,6 +23,7 @@ class PlatformSchemaTest extends TestCase
             'nome',
             'descricao',
             'preco_mensal',
+            'preco_anual',
             'limite_alunos',
             'ativo',
             'created_at',
@@ -35,6 +36,8 @@ class PlatformSchemaTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumns('instituicoes', [
             'id_plano_assinatura',
+            'preco_assinatura',
+            'preco_assinatura_anual',
             'trial_ends_at',
             'trial_usa_padrao',
             'assinatura_inicia_em',
@@ -102,6 +105,11 @@ class PlatformSchemaTest extends TestCase
     public function test_platform_config_default_trial_days(): void
     {
         $this->assertSame(14, config('platform.default_trial_days'));
+    }
+
+    public function test_platform_config_max_alunos_sem_plano_pago(): void
+    {
+        $this->assertSame(30, config('platform.max_alunos_sem_plano_pago'));
     }
 
     public function test_platform_impersonation_log_model_persiste(): void

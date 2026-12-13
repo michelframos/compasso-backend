@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 class Instituicao extends Model
 {
@@ -58,6 +60,8 @@ class Instituicao extends Model
         'id_cidade',
         'status',
         'id_plano_assinatura',
+        'preco_assinatura',
+        'preco_assinatura_anual',
         'trial_ends_at',
         'trial_usa_padrao',
         'assinatura_inicia_em',
@@ -86,6 +90,8 @@ class Instituicao extends Model
     protected function casts(): array
     {
         return [
+            'preco_assinatura' => 'decimal:2',
+            'preco_assinatura_anual' => 'decimal:2',
             'trial_ends_at' => 'datetime',
             'trial_usa_padrao' => 'boolean',
             'assinatura_inicia_em' => 'date',
@@ -102,6 +108,38 @@ class Instituicao extends Model
             'quantidade_parcelas_mensalidade' => 'integer',
             'meios_cobranca_online' => 'array',
         ];
+    }
+
+    /**
+     * Preço efetivo da escola para o ciclo: override da instituição, senão o do plano.
+     */
+    public function precoEfetivo(?PlanoAssinatura $plano = null, string $cycle = AssinaturaCobranca::CYCLE_MONTHLY): ?float
+    {
+        $plano ??= $this->relationLoaded('planoAssinatura')
+            ? $this->planoAssinatura
+            : $this->planoAssinatura()->first();
+
+        if ($cycle === AssinaturaCobranca::CYCLE_YEARLY) {
+            if ($this->preco_assinatura_anual !== null) {
+                return round((float) $this->preco_assinatura_anual, 2);
+            }
+
+            return $plano?->precoParaCiclo(AssinaturaCobranca::CYCLE_YEARLY);
+        }
+
+        if ($this->preco_assinatura !== null) {
+            return round((float) $this->preco_assinatura, 2);
+        }
+
+        return $plano?->precoParaCiclo(AssinaturaCobranca::CYCLE_MONTHLY);
+    }
+
+    /**
+     * Preço mensal efetivo da escola: override da instituição, senão o do plano.
+     */
+    public function precoMensalEfetivo(?PlanoAssinatura $plano = null): ?float
+    {
+        return $this->precoEfetivo($plano, AssinaturaCobranca::CYCLE_MONTHLY);
     }
 
     public function aguardandoAtivacao(): bool
@@ -150,6 +188,53 @@ class Instituicao extends Model
     public function planoAssinatura(): BelongsTo
     {
         return $this->belongsTo(PlanoAssinatura::class, 'id_plano_assinatura');
+    }
+
+    public function assinaturasCobranca(): HasMany
+    {
+        return $this->hasMany(AssinaturaCobranca::class, 'id_instituicao');
+    }
+
+    /**
+     * Cobrança online mais recente ainda em andamento (aberta ou vigente).
+     */
+    public function assinaturaCobrancaAtual(): HasOne
+    {
+        return $this->hasOne(AssinaturaCobranca::class, 'id_instituicao')->ofMany(
+            ['id' => 'max'],
+            fn ($query) => $query->whereNotIn('status', AssinaturaCobranca::STATUS_FINAIS),
+        );
+    }
+
+    /**
+     * Data em que o acesso atual deixa de valer (ou fim do período pago / trial).
+     */
+    public function assinaturaExpiraEm(): ?Carbon
+    {
+        $cobranca = $this->relationLoaded('assinaturaCobrancaAtual')
+            ? $this->assinaturaCobrancaAtual
+            : $this->assinaturaCobrancaAtual()->first();
+
+        if ($cobranca !== null) {
+            if ($cobranca->cancela_em !== null) {
+                return $cobranca->cancela_em->copy()->startOfDay();
+            }
+
+            if ($cobranca->next_due_date !== null && ($cobranca->isVigente() || $cobranca->isAberta())) {
+                return $cobranca->next_due_date->copy()->startOfDay();
+            }
+        }
+
+        if (
+            $this->assinatura_status === self::ASSINATURA_TRIALING
+            || ($this->assinatura_status !== self::ASSINATURA_ACTIVE
+                && $this->assinatura_status !== self::ASSINATURA_PAST_DUE
+                && $this->trial_ends_at !== null)
+        ) {
+            return $this->trial_ends_at;
+        }
+
+        return null;
     }
 
     public function impersonationLogs(): HasMany

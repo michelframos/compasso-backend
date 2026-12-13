@@ -19,6 +19,7 @@ class PublicPlanoResource extends JsonResource
             'nome' => $this->nome,
             'descricao' => $this->descricao,
             'preco' => (float) $this->preco_mensal,
+            'preco_anual' => $this->preco_anual !== null ? (float) $this->preco_anual : null,
             'limite_alunos' => $this->limite_alunos,
             'modulos' => array_values($this->modulos ?? []),
             'features' => $this->featuresFromCadastro(),

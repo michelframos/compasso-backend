@@ -7,6 +7,11 @@ use App\Modules\Core\Models\Instituicao;
 
 class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
 {
+    public function __construct(
+        private readonly PlatformSettings $settings,
+        private readonly InstituicaoSubscriptionGuard $subscriptionGuard,
+    ) {}
+
     /**
      * @return list<string>
      */
@@ -58,51 +63,36 @@ class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
      */
     private function resolveContratados(Instituicao $instituicao): array
     {
-        if ($this->isTrialUnlocked($instituicao)) {
+        if ($this->subscriptionGuard->temPlanoPago($instituicao)) {
+            $instituicao->loadMissing('planoAssinatura');
+            $plano = $instituicao->planoAssinatura;
+
+            if ($plano !== null) {
+                return [
+                    'modulos_contratados' => $this->normalizeModulos($plano->modulos),
+                    'limite_alunos' => $plano->limite_alunos,
+                    'em_trial' => false,
+                ];
+            }
+        }
+
+        $limiteGratuidade = $this->settings->maxAlunosSemPlanoPago();
+
+        if ($this->subscriptionGuard->emGratuidade($instituicao)) {
             return [
                 'modulos_contratados' => $this->catalogKeys(),
-                'limite_alunos' => null,
-                'em_trial' => true,
+                'limite_alunos' => $limiteGratuidade,
+                'em_trial' => $this->subscriptionGuard->emTrial($instituicao),
             ];
         }
 
         $instituicao->loadMissing('planoAssinatura');
-        $plano = $instituicao->planoAssinatura;
-
-        $statusAtivo = in_array($instituicao->assinatura_status, [
-            Instituicao::ASSINATURA_ACTIVE,
-            Instituicao::ASSINATURA_PAST_DUE,
-        ], true);
-
-        if ($statusAtivo && $plano !== null) {
-            return [
-                'modulos_contratados' => $this->normalizeModulos($plano->modulos),
-                'limite_alunos' => $plano->limite_alunos,
-                'em_trial' => false,
-            ];
-        }
 
         return [
             'modulos_contratados' => [],
-            'limite_alunos' => $plano?->limite_alunos,
+            'limite_alunos' => $instituicao->planoAssinatura?->limite_alunos ?? $limiteGratuidade,
             'em_trial' => false,
         ];
-    }
-
-    /**
-     * Trial com data futura, ou trialing legado sem trial_ends_at (libera tudo).
-     */
-    private function isTrialUnlocked(Instituicao $instituicao): bool
-    {
-        if ($instituicao->assinatura_status !== Instituicao::ASSINATURA_TRIALING) {
-            return false;
-        }
-
-        if ($instituicao->trial_ends_at === null) {
-            return true;
-        }
-
-        return $instituicao->trial_ends_at->isFuture();
     }
 
     /**

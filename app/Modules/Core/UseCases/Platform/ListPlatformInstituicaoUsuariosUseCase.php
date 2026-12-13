@@ -12,12 +12,20 @@ class ListPlatformInstituicaoUsuariosUseCase
         private readonly InstituicaoRepositoryInterface $instituicoes,
     ) {}
 
-    public function execute(int $instituicaoId, ?string $search = null, int $perPage = 15): LengthAwarePaginator
-    {
+    public function execute(
+        int $instituicaoId,
+        ?string $search = null,
+        int $perPage = 15,
+        ?string $role = null,
+    ): LengthAwarePaginator {
         $instituicao = $this->instituicoes->findById($instituicaoId);
 
         $query = $instituicao->usuarios()
             ->wherePivot('status', InstituicaoUsuario::STATUS_ATIVO);
+
+        if (filled($role)) {
+            $query->wherePivot('role', $role);
+        }
 
         if (filled($search)) {
             $query->where(function ($q) use ($search): void {

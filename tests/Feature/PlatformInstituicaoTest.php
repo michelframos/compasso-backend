@@ -63,6 +63,7 @@ class PlatformInstituicaoTest extends TestCase
             'nome_fantasia' => 'Escola Nova',
             'razao_social' => 'Escola Nova LTDA',
             'cnpj' => $this->cnpjValido('escola-nova'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin Escola Nova',
             'admin_email' => 'admin@escola-nova.com',
             'admin_password' => 'Password1!',
@@ -101,6 +102,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'escola-login',
             'nome_fantasia' => 'Escola Login',
             'cnpj' => $this->cnpjValido('escola-login'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Gestor',
             'admin_email' => 'gestor@escola-login.com',
             'admin_password' => 'Password1!',
@@ -130,7 +132,7 @@ class PlatformInstituicaoTest extends TestCase
             'nome_fantasia' => 'Sem Admin',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['cnpj', 'admin_nome', 'admin_email', 'admin_password']);
+            ->assertJsonValidationErrors(['cnpj', 'whatsapp', 'admin_nome', 'admin_email', 'admin_password']);
     }
 
     public function test_cria_instituicao_rejeita_cnpj_invalido(): void
@@ -141,6 +143,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'cnpj-invalido',
             'nome_fantasia' => 'CNPJ Inválido',
             'cnpj' => '11.111.111/1111-11',
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin',
             'admin_email' => 'admin@cnpj-invalido.com',
             'admin_password' => 'Password1!',
@@ -161,6 +164,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'cnpj-dup-a',
             'nome_fantasia' => 'Dup A',
             'cnpj' => $cnpj,
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin A',
             'admin_email' => 'a@cnpj-dup.com',
             'admin_password' => 'Password1!',
@@ -171,6 +175,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'cnpj-dup-b',
             'nome_fantasia' => 'Dup B',
             'cnpj' => $cnpjComMascara,
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin B',
             'admin_email' => 'b@cnpj-dup.com',
             'admin_password' => 'Password1!',
@@ -191,6 +196,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'cnpj-mascara',
             'nome_fantasia' => 'Com Máscara',
             'cnpj' => $cnpjComMascara,
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin',
             'admin_email' => 'admin@cnpj-mascara.com',
             'admin_password' => 'Password1!',
@@ -293,6 +299,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'escola-um',
             'nome_fantasia' => 'Escola Um',
             'cnpj' => $this->cnpjValido('escola-um'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin Um',
             'admin_email' => $email,
             'admin_password' => $senha,
@@ -303,6 +310,7 @@ class PlatformInstituicaoTest extends TestCase
             'slug' => 'escola-dois',
             'nome_fantasia' => 'Escola Dois',
             'cnpj' => $this->cnpjValido('escola-dois'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin Dois',
             'admin_email' => $email,
             'admin_password' => $senha,
@@ -342,7 +350,8 @@ class PlatformInstituicaoTest extends TestCase
                 'slug' => $slug,
                 'nome_fantasia' => strtoupper($slug),
                 'cnpj' => $this->cnpjValido($slug),
-                'admin_nome' => $nome,
+                'whatsapp' => '11999998888',
+            'admin_nome' => $nome,
                 'admin_email' => $email,
                 'admin_password' => $senha,
                 'admin_password_confirmation' => $senha,
@@ -380,7 +389,8 @@ class PlatformInstituicaoTest extends TestCase
                 'slug' => $slug,
                 'nome_fantasia' => strtoupper($slug),
                 'cnpj' => $this->cnpjValido($slug),
-                'admin_nome' => $nome,
+                'whatsapp' => '11999998888',
+            'admin_nome' => $nome,
                 'admin_email' => $email,
                 'admin_password' => $senha,
                 'admin_password_confirmation' => $senha,

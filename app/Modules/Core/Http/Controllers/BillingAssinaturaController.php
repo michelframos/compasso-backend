@@ -89,7 +89,13 @@ class BillingAssinaturaController extends Controller
                 'id' => $plano->id,
                 'slug' => $plano->slug,
                 'nome' => $plano->nome,
-                'preco' => (float) $plano->preco_mensal,
+                'preco' => $instituicao->precoEfetivo(
+                    $plano,
+                    $cobranca?->cycle ?? AssinaturaCobranca::CYCLE_MONTHLY,
+                ) ?? (float) $plano->preco_mensal,
+                'preco_mensal' => $instituicao->precoEfetivo($plano, AssinaturaCobranca::CYCLE_MONTHLY)
+                    ?? (float) $plano->preco_mensal,
+                'preco_anual' => $instituicao->precoEfetivo($plano, AssinaturaCobranca::CYCLE_YEARLY),
                 'limite_alunos' => $plano->limite_alunos,
             ],
             'cobranca' => $cobranca === null ? null : (new AssinaturaCobrancaResource($cobranca))->resolve(),
@@ -197,6 +203,7 @@ class BillingAssinaturaController extends Controller
         $preview = $this->validarCupomUseCase->execute(
             $request->validated('codigo'),
             (int) $request->validated('id_plano_assinatura'),
+            $request->validated('cycle') ?? AssinaturaCobranca::CYCLE_MONTHLY,
         );
 
         return response()->json(['data' => $preview]);

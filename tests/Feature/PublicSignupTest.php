@@ -88,8 +88,9 @@ class PublicSignupTest extends TestCase
         $response = $this->getJson('/api/public/config');
 
         $response->assertOk()
-            ->assertJsonStructure(['default_trial_days'])
-            ->assertJsonPath('default_trial_days', 14);
+            ->assertJsonStructure(['default_trial_days', 'max_alunos_sem_plano_pago'])
+            ->assertJsonPath('default_trial_days', 14)
+            ->assertJsonPath('max_alunos_sem_plano_pago', 30);
     }
 
     public function test_signup_cria_instituicao_admin_e_retorna_token(): void
@@ -99,6 +100,7 @@ class PublicSignupTest extends TestCase
         $response = $this->postJson('/api/public/signup', [
             'nome_fantasia' => 'Escola Trial',
             'cnpj' => $this->cnpjValido('escola-trial'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Maria Silva',
             'admin_email' => 'maria@escola-trial.com',
             'admin_password' => 'Password1!',
@@ -120,6 +122,7 @@ class PublicSignupTest extends TestCase
         $this->assertDatabaseHas('instituicoes', [
             'slug' => 'escola-trial',
             'nome_fantasia' => 'Escola Trial',
+            'whatsapp' => '11999998888',
             'assinatura_status' => Instituicao::ASSINATURA_TRIALING,
             'status' => Instituicao::STATUS_ATIVO,
         ]);
@@ -153,6 +156,7 @@ class PublicSignupTest extends TestCase
         $response = $this->postJson('/api/public/signup', [
             'nome_fantasia' => 'Escola Bot',
             'cnpj' => $this->cnpjValido('escola-bot'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Bot',
             'admin_email' => 'bot@escola.com',
             'admin_password' => 'Password1!',
@@ -172,6 +176,7 @@ class PublicSignupTest extends TestCase
         $this->postJson('/api/public/signup', [
             'nome_fantasia' => 'Escola Harmonia',
             'cnpj' => $this->cnpjValido('escola-dup-a'),
+            'whatsapp' => '11999998888',
             'admin_nome' => 'Admin A',
             'admin_email' => 'a@escola.com',
             'admin_password' => 'Password1!',
@@ -182,6 +187,7 @@ class PublicSignupTest extends TestCase
         $this->postJson('/api/public/signup', [
             'nome_fantasia' => 'Escola Harmonia',
             'cnpj' => $this->cnpjValido('escola-dup-b'),
+            'whatsapp' => '11988887777',
             'admin_nome' => 'Admin B',
             'admin_email' => 'b@escola.com',
             'admin_password' => 'Password1!',
@@ -200,6 +206,7 @@ class PublicSignupTest extends TestCase
             ->assertJsonValidationErrors([
                 'nome_fantasia',
                 'cnpj',
+                'whatsapp',
                 'admin_nome',
                 'admin_email',
                 'admin_password',

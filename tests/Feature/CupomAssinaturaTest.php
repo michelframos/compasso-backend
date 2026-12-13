@@ -497,6 +497,29 @@ class CupomAssinaturaTest extends TestCase
         ]);
     }
 
+    public function test_checkout_com_cupom_anual_aplica_desconto_sobre_preco_anual(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGateway();
+        $this->criarCupom(['tipo' => 'percentual', 'valor' => 10]);
+        $ctx = $this->criarInstituicaoComAdmin();
+
+        PlanoAssinatura::query()->whereKey($this->planoId())->update(['preco_anual' => 1999]);
+
+        $this->postEscola($ctx, '/api/assinatura/checkout', [
+            'id_plano_assinatura' => $this->planoId(),
+            'method' => 'pix',
+            'cycle' => AssinaturaCobranca::CYCLE_YEARLY,
+            'cupom' => 'BEMVINDO10',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.cycle', AssinaturaCobranca::CYCLE_YEARLY)
+            ->assertJsonPath('data.amount', 1799.1)
+            ->assertJsonPath('data.valor_original', 1999)
+            ->assertJsonPath('data.valor_desconto', 199.9);
+    }
+
     public function test_checkout_com_cupom_sem_duracao_nao_agenda_fim_do_desconto(): void
     {
         $this->seed(PlanoAssinaturaSeeder::class);

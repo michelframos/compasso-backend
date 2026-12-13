@@ -55,6 +55,13 @@ class AssinaturaCobranca extends Model
 
     public const CYCLE_MONTHLY = 'MONTHLY';
 
+    public const CYCLE_YEARLY = 'YEARLY';
+
+    public const CYCLES = [
+        self::CYCLE_MONTHLY,
+        self::CYCLE_YEARLY,
+    ];
+
     protected $table = 'assinaturas_cobranca';
 
     protected $fillable = [

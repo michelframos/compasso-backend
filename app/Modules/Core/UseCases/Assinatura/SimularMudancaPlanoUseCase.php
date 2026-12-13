@@ -16,7 +16,8 @@ use Illuminate\Validation\ValidationException;
  *   ajuste = (preço novo - preço atual) * dias_restantes / dias_do_ciclo
  * - ajuste >= R$ 5,00: cobrança avulsa "Ajuste de plano" com vencimento em next_due_date;
  * - ajuste entre R$ 0,01 e R$ 4,99: não é cobrado;
- * - crédito (ajuste negativo): vira dias a mais até a próxima cobrança (crédito / (preço novo / 30)).
+ * - crédito (ajuste negativo): vira dias a mais até a próxima cobrança
+ *   (crédito / (preço novo / dias do ciclo diário aproximado)).
  */
 class SimularMudancaPlanoUseCase
 {
@@ -87,13 +88,24 @@ class SimularMudancaPlanoUseCase
             ]);
         }
 
-        // O ajuste usa o preço de tabela: o desconto de cupom não se transfere para o plano novo.
+        $cycle = $assinatura->cycle ?: AssinaturaCobranca::CYCLE_MONTHLY;
+
+        // Override da escola (ou preço de tabela) no mesmo ciclo: o desconto de cupom não se transfere.
         $precoAtual = (float) ($assinatura->valor_original ?? $assinatura->amount);
-        $precoNovo = (float) $plano->preco_mensal;
+        $precoNovo = $instituicao->precoEfetivo($plano, $cycle);
+
+        if ($precoNovo === null) {
+            throw ValidationException::withMessages([
+                'id_plano_assinatura' => ['O plano selecionado não possui preço para o ciclo atual da assinatura.'],
+            ]);
+        }
 
         $fimPeriodo = Carbon::parse($assinatura->next_due_date->toDateString())->startOfDay();
-        $inicioPeriodo = $fimPeriodo->copy()->subMonthNoOverflow();
+        $inicioPeriodo = $cycle === AssinaturaCobranca::CYCLE_YEARLY
+            ? $fimPeriodo->copy()->subYearNoOverflow()
+            : $fimPeriodo->copy()->subMonthNoOverflow();
         $hoje = now()->startOfDay();
+        $diasDiario = $cycle === AssinaturaCobranca::CYCLE_YEARLY ? 365 : 30;
 
         $diasCiclo = max(1, (int) round($inicioPeriodo->diffInDays($fimPeriodo)));
         $diasRestantes = (int) round($hoje->diffInDays($fimPeriodo, false));
@@ -107,7 +119,7 @@ class SimularMudancaPlanoUseCase
         if ($ajuste >= self::VALOR_MINIMO_AJUSTE) {
             $valorCobrado = $ajuste;
         } elseif ($ajuste < 0 && $precoNovo > 0) {
-            $diasCredito = (int) floor(abs($ajuste) / ($precoNovo / 30));
+            $diasCredito = (int) floor(abs($ajuste) / ($precoNovo / $diasDiario));
         }
 
         $proximaCobranca = $fimPeriodo->copy()->addDays($diasCredito);
@@ -115,6 +127,7 @@ class SimularMudancaPlanoUseCase
         return [
             'assinatura' => $assinatura,
             'plano' => $plano,
+            'cycle' => $cycle,
             'tipo' => $precoNovo >= $precoAtual ? 'upgrade' : 'downgrade',
             'preco_atual' => $precoAtual,
             'preco_novo' => $precoNovo,

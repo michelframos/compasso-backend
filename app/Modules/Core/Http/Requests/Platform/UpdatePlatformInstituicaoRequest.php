@@ -23,9 +23,20 @@ class UpdatePlatformInstituicaoRequest extends FormRequest
             $ajustes['cnpj'] = Cnpj::normalize($this->input('cnpj'));
         }
 
+        if ($this->has('whatsapp')) {
+            $digits = preg_replace('/\D+/', '', (string) $this->input('whatsapp'));
+            $ajustes['whatsapp'] = $digits !== '' ? $digits : null;
+        }
+
         foreach (['id_estado', 'id_cidade', 'id_plano_assinatura'] as $campo) {
             if ($this->exists($campo) && in_array($this->input($campo), [0, '0', ''], true)) {
                 $ajustes[$campo] = null;
+            }
+        }
+
+        foreach (['preco_assinatura', 'preco_assinatura_anual'] as $campoPreco) {
+            if ($this->exists($campoPreco) && in_array($this->input($campoPreco), ['', null], true)) {
+                $ajustes[$campoPreco] = null;
             }
         }
 
@@ -61,6 +72,7 @@ class UpdatePlatformInstituicaoRequest extends FormRequest
                 new CnpjRule,
                 Rule::unique('instituicoes', 'cnpj')->ignore($instituicaoId),
             ],
+            'whatsapp' => ['sometimes', 'required', 'string', 'regex:/^\d{10,11}$/'],
             'rua' => ['nullable', 'string', 'max:255'],
             'numero' => ['nullable', 'string', 'max:10'],
             'bairro' => ['nullable', 'string', 'max:255'],
@@ -74,6 +86,8 @@ class UpdatePlatformInstituicaoRequest extends FormRequest
                 Instituicao::STATUS_SUSPENSO,
             ])],
             'id_plano_assinatura' => ['nullable', 'integer', 'exists:planos_assinatura,id'],
+            'preco_assinatura' => ['nullable', 'numeric', 'min:0'],
+            'preco_assinatura_anual' => ['nullable', 'numeric', 'min:0'],
             'trial_ends_at' => ['nullable', 'date'],
             'trial_dias' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'usar_trial_padrao' => ['nullable', 'boolean'],

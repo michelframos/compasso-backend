@@ -12,6 +12,8 @@ class PlatformSettings
 {
     public const DEFAULT_TRIAL_DAYS = 'default_trial_days';
 
+    public const MAX_ALUNOS_SEM_PLANO_PAGO = 'max_alunos_sem_plano_pago';
+
     public const EMAIL_CADASTRO_ASSUNTO = 'email_cadastro_assunto';
 
     public const EMAIL_CADASTRO_CORPO = 'email_cadastro_corpo';
@@ -61,6 +63,20 @@ class PlatformSettings
         return Cache::rememberForever(self::CACHE_KEY, fn (): array => ConfiguracaoPlataforma::query()
             ->pluck('valor', 'chave')
             ->all());
+    }
+
+    /**
+     * Máximo de alunos permitidos sem assinatura paga (gratuidade).
+     */
+    public function maxAlunosSemPlanoPago(): int
+    {
+        $configurado = $this->get(self::MAX_ALUNOS_SEM_PLANO_PAGO);
+
+        if ($configurado !== null && (int) $configurado > 0) {
+            return (int) $configurado;
+        }
+
+        return (int) config('platform.max_alunos_sem_plano_pago', 30);
     }
 
     public function emailCadastroAssunto(): string

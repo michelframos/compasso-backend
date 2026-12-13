@@ -60,7 +60,13 @@ class RestaurarPrecoAssinaturaCupomUseCase
             return null;
         }
 
-        $precoCheio = (float) ($atual->valor_original ?? $atual->plano?->preco_mensal ?? $atual->amount);
+        $cycle = $atual->cycle ?: AssinaturaCobranca::CYCLE_MONTHLY;
+        $precoCheio = (float) (
+            $atual->valor_original
+            ?? $instituicao->precoEfetivo($atual->plano, $cycle)
+            ?? $atual->plano?->precoParaCiclo($cycle)
+            ?? $atual->amount
+        );
         $hoje = now()->startOfDay();
         $proximaCobranca = $atual->desconto_ate->copy()->startOfDay()->max($hoje);
         $subscriberId = BillingPayloadBuilder::subscriberId($instituicao);
@@ -72,7 +78,7 @@ class RestaurarPrecoAssinaturaCupomUseCase
                 'customer_id' => $subscriberId,
                 'amount' => $precoCheio,
                 'method' => $atual->method,
-                'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+                'cycle' => $cycle,
                 'next_due_date' => $proximaCobranca->toDateString(),
                 'description' => 'Assinatura Compasso - plano '.$atual->plano?->nome,
                 'retain_on_platform' => true,
@@ -83,7 +89,7 @@ class RestaurarPrecoAssinaturaCupomUseCase
 
             $this->gateway->cancelSubscription($atual->gateway_subscription_uuid);
 
-            return DB::transaction(function () use ($atual, $instituicao, $nova, $novaUuid, $precoCheio, $proximaCobranca, $customer): AssinaturaCobranca {
+            return DB::transaction(function () use ($atual, $instituicao, $nova, $novaUuid, $precoCheio, $proximaCobranca, $customer, $cycle): AssinaturaCobranca {
                 $atual->forceFill([
                     'status' => AssinaturaCobranca::STATUS_CANCELED,
                     'invoice_url' => null,
@@ -94,7 +100,7 @@ class RestaurarPrecoAssinaturaCupomUseCase
                     'id_plano_assinatura' => $atual->id_plano_assinatura,
                     'gateway_subscription_uuid' => $novaUuid,
                     'method' => $atual->method,
-                    'cycle' => AssinaturaCobranca::CYCLE_MONTHLY,
+                    'cycle' => $cycle,
                     'amount' => $precoCheio,
                     'status' => AssinaturaCobranca::STATUS_ACTIVE,
                     'next_due_date' => $nova['next_due_date'] ?? $proximaCobranca->toDateString(),

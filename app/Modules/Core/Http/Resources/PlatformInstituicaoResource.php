@@ -14,7 +14,10 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'slug', type: 'string'),
         new OA\Property(property: 'nome_fantasia', type: 'string'),
         new OA\Property(property: 'id_plano_assinatura', type: 'integer', nullable: true),
+        new OA\Property(property: 'preco_assinatura', type: 'number', format: 'float', nullable: true),
+        new OA\Property(property: 'preco_assinatura_anual', type: 'number', format: 'float', nullable: true),
         new OA\Property(property: 'trial_ends_at', type: 'string', format: 'date-time', nullable: true),
+        new OA\Property(property: 'assinatura_expira_em', type: 'string', format: 'date', nullable: true),
         new OA\Property(property: 'trial_usa_padrao', type: 'boolean'),
         new OA\Property(property: 'assinatura_status', type: 'string'),
         new OA\Property(property: 'em_trial', type: 'boolean'),
@@ -30,6 +33,7 @@ class PlatformInstituicaoResource extends JsonResource
     public function toArray(Request $request): array
     {
         $guard = app(InstituicaoSubscriptionGuard::class);
+        $expiraEm = $this->resource->assinaturaExpiraEm();
 
         return [
             'id' => $this->id,
@@ -37,6 +41,8 @@ class PlatformInstituicaoResource extends JsonResource
             'nome_fantasia' => $this->nome_fantasia,
             'razao_social' => $this->razao_social,
             'cnpj' => $this->cnpj,
+            'email_contato' => $this->email_contato,
+            'whatsapp' => $this->whatsapp,
             'rua' => $this->rua,
             'numero' => $this->numero,
             'bairro' => $this->bairro,
@@ -46,8 +52,11 @@ class PlatformInstituicaoResource extends JsonResource
             'id_cidade' => $this->id_cidade,
             'status' => $this->status,
             'id_plano_assinatura' => $this->id_plano_assinatura,
+            'preco_assinatura' => $this->preco_assinatura !== null ? (float) $this->preco_assinatura : null,
+            'preco_assinatura_anual' => $this->preco_assinatura_anual !== null ? (float) $this->preco_assinatura_anual : null,
             'plano' => $this->whenLoaded('planoAssinatura', fn () => new PlatformPlanoAssinaturaResource($this->planoAssinatura)),
             'trial_ends_at' => $this->trial_ends_at,
+            'assinatura_expira_em' => $expiraEm?->toDateString(),
             'trial_usa_padrao' => $this->trial_usa_padrao,
             'assinatura_inicia_em' => $this->assinatura_inicia_em,
             'assinatura_status' => $this->assinatura_status,

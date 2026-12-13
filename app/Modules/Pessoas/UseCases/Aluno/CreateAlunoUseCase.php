@@ -3,6 +3,7 @@
 namespace App\Modules\Pessoas\UseCases\Aluno;
 
 use App\Modules\Core\Contracts\UserRepositoryInterface;
+use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Support\InstituicaoContext;
 use App\Modules\Core\Contracts\PlanoEntitlementResolverInterface;
 use App\Modules\Pessoas\Models\Aluno;
@@ -78,10 +79,17 @@ class CreateAlunoUseCase
 
         $total = Aluno::query()->count();
         if ($total >= $limite) {
+            $temPlanoPago = in_array($instituicao->assinatura_status, [
+                Instituicao::ASSINATURA_ACTIVE,
+                Instituicao::ASSINATURA_PAST_DUE,
+            ], true);
+
+            $mensagem = $temPlanoPago
+                ? "Limite de {$limite} alunos do plano atingido. Faça upgrade para cadastrar mais alunos."
+                : "Limite de {$limite} alunos da gratuidade atingido. Contrate um plano para cadastrar mais alunos.";
+
             throw ValidationException::withMessages([
-                'limite_alunos' => [
-                    "Limite de {$limite} alunos do plano atingido. Faça upgrade para cadastrar mais alunos.",
-                ],
+                'limite_alunos' => [$mensagem],
             ]);
         }
     }

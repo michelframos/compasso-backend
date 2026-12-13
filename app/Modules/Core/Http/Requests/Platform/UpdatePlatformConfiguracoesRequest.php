@@ -18,6 +18,7 @@ class UpdatePlatformConfiguracoesRequest extends FormRequest
     {
         return [
             'default_trial_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:3650'],
+            'max_alunos_sem_plano_pago' => ['sometimes', 'required', 'integer', 'min:1', 'max:100000'],
             'email_cadastro_assunto' => ['sometimes', 'required', 'string', 'max:255'],
             'email_cadastro_corpo' => ['sometimes', 'required', 'string', 'max:65000'],
             'contato_email_destino' => ['sometimes', 'nullable', 'email', 'max:255'],
@@ -34,6 +35,7 @@ class UpdatePlatformConfiguracoesRequest extends FormRequest
     {
         return [
             'default_trial_days' => 'dias de gratuidade',
+            'max_alunos_sem_plano_pago' => 'máximo de alunos sem plano pago',
             'email_cadastro_assunto' => 'assunto do e-mail',
             'email_cadastro_corpo' => 'corpo do e-mail',
             'contato_email_destino' => 'e-mail de destino do contato',
