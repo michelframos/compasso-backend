@@ -13,11 +13,19 @@ until php artisan db:monitor > /dev/null 2>&1; do
 done
 echo "✅ Banco de dados disponível!"
 
-# Gera APP_KEY em memória se estiver vazia (variável do Docker sobrescreve o .env do container).
-# Em produção grave uma chave fixa em backend/.env.docker — senão cada recreate gera outra.
+# Em produção APP_KEY fixa é obrigatória (mesma chave no backend e no queue).
 if [ -z "$APP_KEY" ]; then
-    echo "🔑 APP_KEY vazia — gerando chave efêmera (defina APP_KEY em backend/.env.docker!)"
+    if [ "${APP_ENV:-local}" = "production" ]; then
+        echo "❌ APP_KEY vazia em production — defina em backend/.env.docker e recrie o container."
+        exit 1
+    fi
+    echo "🔑 APP_KEY vazia — gerando chave efêmera (apenas não-produção)"
     export APP_KEY="base64:$(head -c 32 /dev/urandom | base64)"
+fi
+
+if [ -z "${DB_PASSWORD:-}" ] && [ "${APP_ENV:-local}" = "production" ]; then
+    echo "❌ DB_PASSWORD vazia em production — defina em backend/.env.docker"
+    exit 1
 fi
 
 # Garante que o diretório de cache existe
