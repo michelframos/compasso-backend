@@ -28,14 +28,17 @@ class InstituicaoRepository implements InstituicaoRepositoryInterface
             $query->where('status', $status);
         }
 
-        return $query->with('planoAssinatura')->orderBy('nome_fantasia')->paginate($perPage);
+        return $query
+            ->with(['planoAssinatura', 'assinaturaCobrancaAtual'])
+            ->orderBy('nome_fantasia')
+            ->paginate($perPage);
     }
 
     public function findById(int|string $id, bool $withTrashed = false): Instituicao
     {
         $query = $withTrashed ? Instituicao::withTrashed() : Instituicao::query();
 
-        return $query->with('planoAssinatura')->findOrFail($id);
+        return $query->with(['planoAssinatura', 'assinaturaCobrancaAtual'])->findOrFail($id);
     }
 
     public function create(array $data): Instituicao

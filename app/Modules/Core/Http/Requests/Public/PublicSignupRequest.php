@@ -10,10 +10,11 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'PublicSignupRequest',
-    required: ['nome_fantasia', 'cnpj', 'admin_nome', 'admin_email', 'admin_password', 'admin_password_confirmation'],
+    required: ['nome_fantasia', 'cnpj', 'whatsapp', 'admin_nome', 'admin_email', 'admin_password', 'admin_password_confirmation'],
     properties: [
         new OA\Property(property: 'nome_fantasia', type: 'string', example: 'Escola Harmonia'),
         new OA\Property(property: 'cnpj', type: 'string', example: '11.222.333/0001-81'),
+        new OA\Property(property: 'whatsapp', type: 'string', example: '11999998888', description: 'Telefone/WhatsApp com DDD (10 ou 11 dígitos)'),
         new OA\Property(property: 'admin_nome', type: 'string', example: 'Maria Silva'),
         new OA\Property(property: 'admin_email', type: 'string', format: 'email'),
         new OA\Property(property: 'admin_password', type: 'string', format: 'password'),
@@ -32,8 +33,19 @@ class PublicSignupRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $ajustes = [];
+
         if ($this->has('cnpj')) {
-            $this->merge(['cnpj' => Cnpj::normalize($this->input('cnpj'))]);
+            $ajustes['cnpj'] = Cnpj::normalize($this->input('cnpj'));
+        }
+
+        if ($this->has('whatsapp')) {
+            $digits = preg_replace('/\D+/', '', (string) $this->input('whatsapp'));
+            $ajustes['whatsapp'] = $digits !== '' ? $digits : null;
+        }
+
+        if ($ajustes !== []) {
+            $this->merge($ajustes);
         }
     }
 
@@ -45,6 +57,7 @@ class PublicSignupRequest extends FormRequest
         return [
             'nome_fantasia' => ['required', 'string', 'max:255'],
             'cnpj' => ['required', 'string', new CnpjRule, 'unique:instituicoes,cnpj'],
+            'whatsapp' => ['required', 'string', 'regex:/^\d{10,11}$/'],
             'admin_nome' => ['required', 'string', 'max:255'],
             'admin_email' => ['required', 'string', 'email', 'max:255'],
             'admin_password' => ['required', 'string', 'confirmed', Password::defaults()],

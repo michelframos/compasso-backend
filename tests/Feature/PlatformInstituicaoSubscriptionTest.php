@@ -52,6 +52,7 @@ class PlatformInstituicaoSubscriptionTest extends TestCase
     {
         return [
             'cnpj' => $this->cnpjValido($slug),
+            'whatsapp' => '11999998888',
             'admin_nome' => "Admin {$slug}",
             'admin_email' => "admin@{$slug}.test",
             'admin_password' => 'Password1!',

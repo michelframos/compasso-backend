@@ -11,6 +11,7 @@ use App\Modules\Core\Http\Controllers\PlatformCupomAssinaturaController;
 use App\Modules\Core\Http\Controllers\PlatformConfiguracoesController;
 use App\Modules\Core\Http\Controllers\PlatformImpersonationController;
 use App\Modules\Core\Http\Controllers\PlatformInstituicaoController;
+use App\Modules\Core\Http\Controllers\PlatformInstituicaoFinanceiroController;
 use App\Modules\Core\Http\Controllers\PlatformInstituicaoSubcontaController;
 use App\Modules\Core\Http\Controllers\PlatformContatoSiteController;
 use App\Modules\Core\Http\Controllers\PlatformDepoimentoController;
@@ -152,6 +153,8 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('platform.permissao:configuracoes,editar');
 
         Route::get('instituicoes/{instituicao}/usuarios', [PlatformInstituicaoController::class, 'usuarios'])
+            ->middleware('platform.permissao:instituicoes,visualizar');
+        Route::get('instituicoes/{instituicao}/financeiro', [PlatformInstituicaoFinanceiroController::class, 'show'])
             ->middleware('platform.permissao:instituicoes,visualizar');
         Route::post('instituicoes/{instituicao}/impersonate', [PlatformInstituicaoController::class, 'impersonate'])
             ->middleware('platform.permissao:instituicoes,editar');
