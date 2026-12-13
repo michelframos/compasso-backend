@@ -14,7 +14,7 @@ RUN composer install \
     --ignore-platform-reqs
 
 # ─── Estágio 2: Imagem final ──────────────────────────────────────────────────
-FROM php:8.2-fpm
+FROM php:8.5.12-fpm
 
 LABEL maintainer="Compasso"
 
