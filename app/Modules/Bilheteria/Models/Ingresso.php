@@ -40,6 +40,7 @@ class Ingresso extends Model
         'id_cupom',
         'comprador_nome',
         'comprador_documento',
+        'comprador_telefone',
         'utilizado_em',
         'conteudo_gerado',
         'fundo_path',

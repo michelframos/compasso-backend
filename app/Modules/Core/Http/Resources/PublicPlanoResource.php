@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Http\Resources;
 
 use App\Modules\Core\Contracts\PlanoEntitlementResolverInterface;
+use App\Modules\Notificacoes\Catalogo\CatalogoTiposNotificacao;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,6 +23,8 @@ class PublicPlanoResource extends JsonResource
             'preco_anual' => $this->preco_anual !== null ? (float) $this->preco_anual : null,
             'limite_alunos' => $this->limite_alunos,
             'modulos' => array_values($this->modulos ?? []),
+            'notificacoes' => $this->notificacoesIncluidas(),
+            'cota_whatsapp_diaria' => $this->cotaWhatsappDiaria(),
             'features' => $this->featuresFromCadastro(),
             'destaque' => (bool) $this->destaque,
         ];
@@ -47,6 +50,14 @@ class PublicPlanoResource extends JsonResource
             }
         }
 
+        $totalNotificacoes = count($this->notificacoesIncluidas());
+        if ($totalNotificacoes > 0) {
+            $features[] = $totalNotificacoes === 1
+                ? '1 notificação automática por WhatsApp'
+                : "{$totalNotificacoes} notificações automáticas por WhatsApp";
+            $features[] = 'Até '.number_format($this->cotaWhatsappDiaria(), 0, ',', '.').' mensagens de WhatsApp por dia';
+        }
+
         $descricao = trim((string) $this->descricao);
         if ($descricao === '') {
             return $features;
@@ -61,5 +72,19 @@ class PublicPlanoResource extends JsonResource
         }
 
         return $features;
+    }
+
+    /** @return list<array{chave: string, nome: string, categoria: string, categoria_rotulo: string}> */
+    private function notificacoesIncluidas(): array
+    {
+        return app(CatalogoTiposNotificacao::class)->resumoDe(
+            array_map('strval', $this->notificacoes ?? []),
+            array_map('strval', $this->modulos ?? []),
+        );
+    }
+
+    private function cotaWhatsappDiaria(): int
+    {
+        return $this->cota_whatsapp_diaria ?? (int) config('services.whatsapp.cota_diaria', 1000);
     }
 }

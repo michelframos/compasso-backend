@@ -234,5 +234,57 @@ class PlatformPlanoAssinaturaTest extends TestCase
         $this->assertDatabaseHas('planos_assinatura', ['slug' => 'basico']);
         $this->assertDatabaseHas('planos_assinatura', ['slug' => 'profissional']);
         $this->assertDatabaseHas('planos_assinatura', ['slug' => 'enterprise']);
+
+        $basico = PlanoAssinatura::query()->where('slug', 'basico')->first();
+        $enterprise = PlanoAssinatura::query()->where('slug', 'enterprise')->first();
+        $this->assertContains('conta_vencimento', $basico->notificacoes);
+        $this->assertNotContains('aniversario', $basico->notificacoes);
+        $this->assertContains('aniversario', $enterprise->notificacoes);
+        $this->assertSame(100, $basico->cota_whatsapp_diaria);
+    }
+
+    public function test_super_admin_define_notificacoes_e_cota_do_plano(): void
+    {
+        Sanctum::actingAs($this->criarSuperAdmin());
+
+        $id = $this->postJson('/api/platform/planos', [
+            'slug' => 'com-notificacoes',
+            'nome' => 'Com notificações',
+            'preco_mensal' => 99,
+            'notificacoes' => ['conta_vencimento', 'aula_lembrete', 'aula_lembrete'],
+            'cota_whatsapp_diaria' => 300,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.notificacoes', ['conta_vencimento', 'aula_lembrete'])
+            ->assertJsonPath('data.cota_whatsapp_diaria', 300)
+            ->json('data.id');
+
+        $this->putJson("/api/platform/planos/{$id}", ['notificacoes' => ['aniversario'], 'cota_whatsapp_diaria' => null])
+            ->assertOk()
+            ->assertJsonPath('data.notificacoes', ['aniversario'])
+            ->assertJsonPath('data.cota_whatsapp_diaria', null);
+
+        $this->putJson("/api/platform/planos/{$id}", ['notificacoes' => ['nao_existe']])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('notificacoes.0');
+    }
+
+    public function test_super_admin_lista_tipos_de_notificacao(): void
+    {
+        Sanctum::actingAs($this->criarSuperAdmin());
+
+        $tipos = collect($this->getJson('/api/platform/notificacoes/tipos')->assertOk()->json())->keyBy('chave');
+
+        $this->assertTrue($tipos['conta_vencimento']['nucleo']);
+        $this->assertSame('financeiro', $tipos['conta_vencimento']['modulo_requerido']);
+        $this->assertFalse($tipos['aniversario']['nucleo']);
+        $this->assertSame(10, $tipos->where('nucleo', true)->count());
+    }
+
+    public function test_usuario_comum_nao_lista_tipos_de_notificacao(): void
+    {
+        Sanctum::actingAs($this->criarUsuarioComum());
+
+        $this->getJson('/api/platform/notificacoes/tipos')->assertForbidden();
     }
 }

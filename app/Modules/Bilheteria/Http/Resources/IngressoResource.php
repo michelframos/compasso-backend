@@ -24,6 +24,7 @@ class IngressoResource extends JsonResource
             'id_cupom' => $this->id_cupom,
             'comprador_nome' => $this->comprador_nome,
             'comprador_documento' => $this->comprador_documento,
+            'comprador_telefone' => $this->comprador_telefone,
             'utilizado_em' => $this->utilizado_em?->toISOString(),
             'url_publica' => $this->urlPublicaPath(),
             'espetaculo' => $this->whenLoaded('espetaculo', fn () => [

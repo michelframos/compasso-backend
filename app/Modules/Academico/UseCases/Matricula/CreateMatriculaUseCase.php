@@ -5,6 +5,7 @@ namespace App\Modules\Academico\UseCases\Matricula;
 use App\Modules\Academico\Models\Matricula;
 use App\Modules\Academico\Models\Turma;
 use App\Modules\Academico\Support\PoliticaMensalidade;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Contracts\PlanoEntitlementResolverInterface;
 use App\Modules\Core\Models\Instituicao;
 use App\Modules\Core\Support\InstituicaoContext;
@@ -27,6 +28,7 @@ class CreateMatriculaUseCase
     public function __construct(
         private readonly GerarMensalidadesDaMatriculaUseCase $gerarMensalidades,
         private readonly PlanoEntitlementResolverInterface $entitlements,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {}
 
     public function execute(array $dados): Matricula
@@ -76,6 +78,7 @@ class CreateMatriculaUseCase
             }
 
             $this->talvezGerarMensalidades($matricula, $opcoesMensalidade);
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::BOAS_VINDAS_MATRICULA, $matricula);
 
             return $matricula;
         });

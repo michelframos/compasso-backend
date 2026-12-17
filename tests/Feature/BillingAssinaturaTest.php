@@ -10,6 +10,7 @@ use App\Modules\Core\Models\InstituicaoUsuario;
 use App\Modules\Core\Models\PlanoAssinatura;
 use App\Modules\Core\Models\SolicitacaoAssinatura;
 use App\Modules\Core\Support\PlatformSettings;
+use App\Modules\Notificacoes\Models\ConfiguracaoNotificacao;
 use Database\Seeders\PlanoAssinaturaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -1138,6 +1139,44 @@ class BillingAssinaturaTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST'
             && $r->url() === self::GATEWAY.'/api/v1/subscriptions/sub-old/cancel');
+    }
+
+    public function test_simulacao_lista_notificacoes_ativas_que_o_novo_plano_nao_inclui(): void
+    {
+        $this->seed(PlanoAssinaturaSeeder::class);
+        $this->habilitarBilling();
+        $this->fakeGatewayTrocaDePlano();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 10:00:00'));
+        $ctx = $this->criarInstituicaoComAdmin();
+        $this->criarAssinaturaPaga($ctx, 'profissional', '2026-12-25');
+
+        foreach ([
+            ['conta_vencimento', 'Aviso de vencimento', true],
+            ['aniversario', 'Parabéns', true],
+            ['aula_lembrete', 'Lembrete de aula', true],
+            ['lead_retorno', 'Retorno ao lead', false],
+        ] as [$chave, $nome, $ativo]) {
+            ConfiguracaoNotificacao::query()->create([
+                'id_instituicao' => $ctx['instituicao']->id,
+                'chave_tipo' => $chave,
+                'nome' => $nome,
+                'ativo' => $ativo,
+                'publico' => ['aluno'],
+            ]);
+        }
+
+        // Básico: só o núcleo e sem o módulo financeiro; a inativa e a do núcleo sem módulo não aparecem.
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano/simular', ['id_plano_assinatura' => $this->planoId('basico')])
+            ->assertOk()
+            ->assertJsonPath('data.notificacoes_fora_do_novo_plano', ['Aviso de vencimento', 'Parabéns']);
+
+        $this->withToken($ctx['token'])
+            ->withHeaders($this->headers($ctx['instituicao']))
+            ->postJson('/api/assinatura/mudar-plano/simular', ['id_plano_assinatura' => $this->planoId('enterprise')])
+            ->assertOk()
+            ->assertJsonPath('data.notificacoes_fora_do_novo_plano', []);
     }
 
     public function test_mudar_para_plano_menor_converte_credito_em_dias_sem_cobranca_avulsa(): void

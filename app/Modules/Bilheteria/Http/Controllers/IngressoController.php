@@ -99,6 +99,7 @@ class IngressoController extends Controller
         $dados = $request->validate([
             'comprador_nome' => ['nullable', 'string', 'max:255'],
             'comprador_documento' => ['nullable', 'string', 'max:30'],
+            'comprador_telefone' => ['nullable', 'string', 'max:20'],
         ]);
 
         return new IngressoResource($useCase->execute($ingresso, $dados));

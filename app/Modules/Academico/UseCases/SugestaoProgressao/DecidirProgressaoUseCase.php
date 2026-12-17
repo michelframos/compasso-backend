@@ -7,6 +7,7 @@ use App\Modules\Academico\Models\SugestaoProgressao;
 use App\Modules\Academico\Models\Turma;
 use App\Modules\Academico\Services\ProgressaoNivelService;
 use App\Modules\Academico\UseCases\Matricula\AjustarMensalidadesNaMudancaTurmaUseCase;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +17,7 @@ class DecidirProgressaoUseCase
     public function __construct(
         private readonly ProgressaoNivelService $progressao,
         private readonly AjustarMensalidadesNaMudancaTurmaUseCase $ajustarMensalidades,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {
     }
 
@@ -58,6 +60,8 @@ class DecidirProgressaoUseCase
                 'decidido_em' => now(),
                 'motivo_decisao' => $dados['motivo_decisao'] ?? null,
             ]);
+
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::PROGRESSAO_DECIDIDA, $sugestao);
 
             return $sugestao;
         });

@@ -3,6 +3,7 @@
 namespace App\Modules\Notificacoes\Adapters;
 
 use App\Modules\Notificacoes\Contracts\WhatsappGatewayInterface;
+use App\Modules\Notificacoes\Domain\MensagemNotificacao;
 use App\Modules\Notificacoes\Exceptions\WhatsappGatewayException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -89,6 +90,11 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
         if (! $response->successful()) {
             throw new WhatsappGatewayException($response->body(), $response->json());
         }
+    }
+
+    public function sendTemplate(string $instance, string $numero, MensagemNotificacao $mensagem): void
+    {
+        $this->sendText($instance, $numero, $mensagem->textoRenderizado);
     }
 
     private function http(int $timeout): PendingRequest

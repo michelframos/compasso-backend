@@ -16,6 +16,7 @@ class VenderIngressoRequest extends FormRequest
         return [
             'comprador_nome' => ['nullable', 'string', 'max:255'],
             'comprador_documento' => ['nullable', 'string', 'max:30'],
+            'comprador_telefone' => ['nullable', 'string', 'max:20'],
             'cupom' => ['nullable', 'string', 'max:50'],
             'data_vencimento' => ['nullable', 'date'],
             'observacoes' => ['nullable', 'string'],

@@ -5,6 +5,7 @@ namespace App\Modules\Academico\UseCases\SolicitacaoAula;
 use App\Modules\Academico\Models\SolicitacaoAula;
 use App\Modules\Academico\Services\AvisoAlteracaoAulaService;
 use App\Modules\Academico\Services\RemanejamentoAulaService;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +17,7 @@ class DecidirSolicitacaoAulaUseCase
     public function __construct(
         private readonly RemanejamentoAulaService $remanejamento,
         private readonly AvisoAlteracaoAulaService $avisoAlteracao,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {}
 
     /**
@@ -53,6 +55,8 @@ class DecidirSolicitacaoAulaUseCase
             if ($solicitacao->status === SolicitacaoAula::STATUS_APROVADA) {
                 $this->avisoAlteracao->avisar($solicitacao, $aulaGerada, $decisor);
             }
+
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::SOLICITACAO_AULA_DECIDIDA, $solicitacao);
 
             return $solicitacao;
         });

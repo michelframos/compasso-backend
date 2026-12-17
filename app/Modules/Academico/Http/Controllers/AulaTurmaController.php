@@ -12,6 +12,7 @@ use App\Modules\Academico\Http\Resources\AulaTurmaResource;
 use App\Enums\TurmaStatus;
 use App\Modules\Academico\Services\AulaSnapshotService;
 use App\Modules\Academico\UseCases\Aula\CreateAulaTurmaUseCase;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,6 +28,7 @@ class AulaTurmaController extends Controller
     public function __construct(
         private readonly CreateAulaTurmaUseCase $createAulaTurma,
         private readonly AulaSnapshotService $snapshots,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {
     }
 
@@ -183,7 +185,10 @@ class AulaTurmaController extends Controller
             Gate::authorize('delete', $aulaTurma);
         }
 
+        $antes = $aulaTurma->replicate();
         $aulaTurma->update($this->snapshots->aplicarSeConcluida($data, $aulaTurma));
+        $this->notificarAlteracao($antes, $aulaTurma);
+
         return new AulaTurmaResource($aulaTurma);
     }
 
@@ -210,7 +215,43 @@ class AulaTurmaController extends Controller
         }
 
         $aulaTurma->delete();
+
+        $futura = $aulaTurma->data && ! $aulaTurma->data->lt(today());
+        if ($futura && ! in_array($aulaTurma->status, ['cancelada', 'concluida'], true)) {
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::AULA_ALTERADA, $aulaTurma, ['acao' => DispararNotificacaoEventoPort::AULA_EXCLUIDA]);
+        }
+
         return response()->noContent();
+    }
+
+    /** Só aulas que ainda vão acontecer geram aviso; aula concluída não é notificada. */
+    private function notificarAlteracao(AulaTurma $antes, AulaTurma $depois): void
+    {
+        if ($antes->status === 'concluida' || $depois->status === 'concluida' || $antes->data?->lt(today())) {
+            return;
+        }
+
+        $contexto = ['data_anterior' => $antes->data?->toDateString(), 'hora_anterior' => $antes->hora_inicio];
+        $remarcada = $antes->data?->toDateString() !== $depois->data?->toDateString()
+            || substr((string) $antes->hora_inicio, 0, 5) !== substr((string) $depois->hora_inicio, 0, 5);
+
+        $acao = match (true) {
+            $depois->status === 'cancelada' && $antes->status !== 'cancelada' => DispararNotificacaoEventoPort::AULA_CANCELADA,
+            $depois->status === 'cancelada' => null,
+            $remarcada => DispararNotificacaoEventoPort::AULA_REMARCADA,
+            (int) $antes->id_professor !== (int) $depois->id_professor => DispararNotificacaoEventoPort::AULA_TROCA_PROFESSOR,
+            default => null,
+        };
+
+        if ($acao === null) {
+            return;
+        }
+
+        if ($acao === DispararNotificacaoEventoPort::AULA_REMARCADA) {
+            $contexto += ['nova_data' => $depois->data?->toDateString(), 'novo_horario' => $depois->hora_inicio];
+        }
+
+        $this->notificacoes->disparar(DispararNotificacaoEventoPort::AULA_ALTERADA, $depois, ['acao' => $acao, ...$contexto]);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Modules\Comercial\Models\Lead;
 use App\Modules\Comercial\Http\Requests\Lead\StoreLeadRequest;
 use App\Modules\Comercial\Http\Requests\Lead\UpdateLeadRequest;
 use App\Modules\Comercial\Http\Resources\LeadResource;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use OpenApi\Attributes as OA;
 
 class LeadController extends Controller
@@ -59,9 +60,13 @@ class LeadController extends Controller
             new OA\Response(response: 422, description: "Erro de validação")
         ]
     )]
-    public function store(StoreLeadRequest $request)
+    public function store(StoreLeadRequest $request, DispararNotificacaoEventoPort $notificacoes)
     {
         $lead = Lead::create($request->validated());
+
+        $notificacoes->disparar(DispararNotificacaoEventoPort::LEAD_BOAS_VINDAS, $lead);
+        $notificacoes->disparar(DispararNotificacaoEventoPort::NOVO_LEAD_GESTOR, $lead);
+
         return new LeadResource($lead);
     }
 

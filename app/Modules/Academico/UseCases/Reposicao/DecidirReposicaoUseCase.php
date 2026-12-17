@@ -6,13 +6,17 @@ use App\Modules\Academico\Models\AulaPresenca;
 use App\Modules\Academico\Models\AulaTurma;
 use App\Modules\Academico\Models\SolicitacaoReposicao;
 use App\Modules\Academico\Support\RegrasReposicaoAluno;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DecidirReposicaoUseCase
 {
-    public function __construct(private readonly RegrasReposicaoAluno $regras) {}
+    public function __construct(
+        private readonly RegrasReposicaoAluno $regras,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
+    ) {}
 
     /** @param  array{decisao: string, id_aula_turma_destino?: int|null}  $dados */
     public function execute(SolicitacaoReposicao $solicitacao, array $dados, User $decisor): SolicitacaoReposicao
@@ -43,6 +47,8 @@ class DecidirReposicaoUseCase
                 'id_usuario_decisor' => $decisor->id,
                 'decidido_em' => now(),
             ]);
+
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::REPOSICAO_DECIDIDA, $solicitacao);
 
             return $solicitacao->fresh(['aluno.usuario', 'perdida.turma', 'destino.turma']);
         });

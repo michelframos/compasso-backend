@@ -8,6 +8,7 @@ use App\Modules\Academico\Services\SubstituirPlaceholdersCertificado;
 use App\Modules\Academico\Services\TemplateCertificadoFundoService;
 use App\Modules\Academico\Support\ElegibilidadeCertificado;
 use App\Modules\Academico\Support\ResolverTemplateCertificado;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,6 +19,7 @@ class EmitirCertificadoUseCase
         private readonly SubstituirPlaceholdersCertificado $placeholders,
         private readonly TemplateCertificadoFundoService $fundos,
         private readonly ResolverTemplateCertificado $resolverTemplate,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {}
 
     public function execute(Matricula $matricula): Certificado
@@ -51,6 +53,8 @@ class EmitirCertificadoUseCase
                     'fundo_path' => $fundo,
                 ]);
             }
+
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::CERTIFICADO_EMITIDO, $certificado);
 
             return $certificado->fresh([
                 'matricula.aluno.usuario',

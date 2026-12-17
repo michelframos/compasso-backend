@@ -27,7 +27,7 @@ class EnviarAvisoTurmaUseCase
         $indisponiveis = array_diff($dados['canais'], $this->avisos->canaisDisponiveis());
         if ($indisponiveis !== []) {
             throw ValidationException::withMessages([
-                'canais' => 'WhatsApp não está conectado. Conecte em Configurações ou envie só por e-mail.',
+                'canais' => 'WhatsApp não está conectado. Conecte na Central de Notificações ou envie só por e-mail.',
             ]);
         }
 

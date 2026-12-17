@@ -6,6 +6,7 @@ use App\Modules\Academico\Models\AulaTurma;
 use App\Modules\Academico\Models\SolicitacaoAula;
 use App\Modules\Academico\Services\AvisoAlteracaoAulaService;
 use App\Modules\Academico\Services\RemanejamentoAulaService;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Support\PermissoesProfessorAulas;
 use App\Modules\Pessoas\Models\Professor;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class SolicitarAlteracaoAulaUseCase
     public function __construct(
         private readonly RemanejamentoAulaService $remanejamento,
         private readonly AvisoAlteracaoAulaService $avisoAlteracao,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {}
 
     /**
@@ -64,6 +66,8 @@ class SolicitarAlteracaoAulaUseCase
                 ]);
 
                 $this->avisoAlteracao->avisar($solicitacao, $aulaGerada, $professor->usuario);
+            } else {
+                $this->notificacoes->disparar(DispararNotificacaoEventoPort::SOLICITACAO_PENDENTE_GESTOR, $solicitacao);
             }
 
             return $solicitacao;

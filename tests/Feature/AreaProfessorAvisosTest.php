@@ -17,6 +17,7 @@ use App\Modules\Academico\Models\Turma;
 use App\Modules\Core\Events\NotificacaoProcessada;
 use App\Modules\Core\Models\Instituicao;
 use App\Modules\Notificacoes\Contracts\WhatsappGatewayInterface;
+use App\Modules\Notificacoes\Domain\MensagemNotificacao;
 use App\Modules\Notificacoes\Mail\NotificacaoMail;
 use App\Modules\Notificacoes\Models\ConfiguracaoWhatsapp;
 use App\Modules\Notificacoes\Models\NotificacaoDisparada;
@@ -150,6 +151,11 @@ class AreaProfessorAvisosTest extends TestCase
             public function sendText(string $instance, string $numero, string $texto): void
             {
                 $this->enviados[] = ['numero' => $numero, 'texto' => $texto];
+            }
+
+            public function sendTemplate(string $instance, string $numero, MensagemNotificacao $mensagem): void
+            {
+                $this->sendText($instance, $numero, $mensagem->textoRenderizado);
             }
         });
     }

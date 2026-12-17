@@ -70,7 +70,8 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
             ->getJson('/api/whatsapp/config')
             ->assertOk()
             ->assertJsonPath('instance_name', 'escola')
-            ->assertJsonPath('status', 'connected');
+            ->assertJsonPath('status', 'connected')
+            ->assertJsonPath('provedor', 'evolution');
 
         $this->assertSame('connected', $config->fresh()->status);
     }
@@ -188,8 +189,9 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
     {
         return $this->naInstituicao($this->instituicao, function (): NotificacaoDisparada {
             $config = ConfiguracaoNotificacao::create([
-                'modulo' => 'contas_a_receber',
-                'tipo' => 'atraso',
+                'chave_tipo' => 'conta_atraso',
+                'nome' => 'Aviso de atraso',
+                'publico' => ['responsaveis'],
                 'ativo' => true,
                 'dias_antecedencia' => 1,
                 'intervalo_repeticao' => 1,

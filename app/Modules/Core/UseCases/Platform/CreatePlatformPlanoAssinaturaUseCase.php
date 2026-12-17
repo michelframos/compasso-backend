@@ -17,6 +17,7 @@ class CreatePlatformPlanoAssinaturaUseCase
     {
         $data['ativo'] ??= true;
         $data['modulos'] = $this->entitlements->normalizeModulos($data['modulos'] ?? []);
+        $data['notificacoes'] = array_values(array_unique($data['notificacoes'] ?? []));
 
         return $this->planos->create($data);
     }

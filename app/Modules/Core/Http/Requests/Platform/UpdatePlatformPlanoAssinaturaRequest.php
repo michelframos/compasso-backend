@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Http\Requests\Platform;
 
+use App\Modules\Notificacoes\Catalogo\CatalogoTiposNotificacao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -42,6 +43,9 @@ class UpdatePlatformPlanoAssinaturaRequest extends FormRequest
             'limite_alunos' => ['nullable', 'integer', 'min:1'],
             'modulos' => ['sometimes', 'nullable', 'array'],
             'modulos.*' => ['string', 'in:'.implode(',', array_keys(config('platform.modulos_app', [])))],
+            'notificacoes' => ['sometimes', 'nullable', 'array'],
+            'notificacoes.*' => ['string', Rule::in(app(CatalogoTiposNotificacao::class)->chaves())],
+            'cota_whatsapp_diaria' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'ativo' => ['sometimes', 'boolean'],
         ];
     }

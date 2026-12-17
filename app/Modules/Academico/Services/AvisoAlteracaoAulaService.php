@@ -5,6 +5,7 @@ namespace App\Modules\Academico\Services;
 use App\Modules\Academico\Models\AulaTurma;
 use App\Modules\Academico\Models\AvisoTurma;
 use App\Modules\Academico\Models\SolicitacaoAula;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Models\User;
 use Carbon\CarbonInterface;
 
@@ -21,8 +22,13 @@ class AvisoAlteracaoAulaService
     public function __construct(
         private readonly AvisoTurmaService $avisos,
         private readonly DestinatariosAvisoService $destinatarios,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {}
 
+    /**
+     * Com a notificação "aula cancelada ou remarcada" ativa na Central, o WhatsApp sai por ela
+     * (com o texto configurado pela escola) e o aviso segue só pelos demais canais.
+     */
     public function avisar(SolicitacaoAula $solicitacao, ?AulaTurma $aulaGerada, User $autor): ?AvisoTurma
     {
         if (! $solicitacao->avisar_alunos || ! in_array($solicitacao->tipo, self::TIPOS, true) || ! $solicitacao->id_aula_turma) {
@@ -33,6 +39,12 @@ class AvisoAlteracaoAulaService
             ->with(['turma.curso', 'turma.nivel', 'curso', 'professor.usuario'])
             ->find($solicitacao->id_aula_turma);
         $canais = $this->avisos->canaisDisponiveis();
+
+        if ($aula && $this->notificacoes->possuiAtiva(DispararNotificacaoEventoPort::AULA_ALTERADA)) {
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::AULA_ALTERADA, $aula, $this->contextoCentral($solicitacao, $aulaGerada));
+            $canais = array_values(array_diff($canais, ['whatsapp']));
+        }
+
         $alunos = $aula ? $this->destinatarios->alunosDaAula($aula) : collect();
 
         if (! $aula || $canais === [] || $alunos->isEmpty()) {
@@ -50,6 +62,20 @@ class AvisoAlteracaoAulaService
             AvisoTurma::ORIGEM_AULA_ALTERADA,
             $aula,
         );
+    }
+
+    /** @return array<string, mixed> */
+    private function contextoCentral(SolicitacaoAula $solicitacao, ?AulaTurma $aulaGerada): array
+    {
+        return match ($solicitacao->tipo) {
+            SolicitacaoAula::TIPO_CANCELAMENTO => ['acao' => DispararNotificacaoEventoPort::AULA_CANCELADA],
+            SolicitacaoAula::TIPO_REPOSICAO => [
+                'acao' => DispararNotificacaoEventoPort::AULA_REMARCADA,
+                'nova_data' => $aulaGerada?->data?->toDateString(),
+                'novo_horario' => $aulaGerada?->hora_inicio,
+            ],
+            default => ['acao' => DispararNotificacaoEventoPort::AULA_TROCA_PROFESSOR],
+        };
     }
 
     /** @return array{0: string, 1: string} */

@@ -31,9 +31,19 @@ interface PlanoEntitlementResolverInterface
     public function modulosDesativaveis(): array;
 
     /**
-     * @return array{modulos: list<string>, modulos_contratados: list<string>, limite_alunos: int|null, em_trial: bool}
+     * @return array{modulos: list<string>, modulos_contratados: list<string>, limite_alunos: int|null, em_trial: bool, notificacoes: list<string>|null, cota_whatsapp_diaria: int}
      */
     public function resolve(Instituicao $instituicao): array;
+
+    /**
+     * Chaves dos tipos de notificação incluídos no plano (null = todos, durante a gratuidade).
+     *
+     * @return list<string>|null
+     */
+    public function notificacoesPermitidas(Instituicao $instituicao): ?array;
+
+    /** Máximo de mensagens de WhatsApp por dia (0 = nenhuma). */
+    public function cotaWhatsappDiaria(Instituicao $instituicao): int;
 
     /**
      * Módulos ativos (contratados e não desligados pela escola).

@@ -37,6 +37,8 @@ return [
 
     'whatsapp' => [
         'url' => env('WHATSAPP_API_URL', 'http://localhost:8088'),
+        'cota_diaria' => (int) env('WHATSAPP_COTA_DIARIA', 1000),
+        'intervalo_segundos' => (int) env('WHATSAPP_INTERVALO_SEGUNDOS', 3),
     ],
 
     'billing' => [

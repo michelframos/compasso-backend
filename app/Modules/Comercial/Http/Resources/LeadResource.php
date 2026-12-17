@@ -17,6 +17,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: "telefone", type: "string", example: "(11) 98765-4321", nullable: true),
         new OA\Property(property: "status", type: "string", example: "novo"),
         new OA\Property(property: "observacoes", type: "string", example: "Interesse em aulas de violão", nullable: true),
+        new OA\Property(property: "data_aula_experimental", type: "string", format: "date", example: "2027-01-18", nullable: true),
         new OA\Property(property: "created_at", type: "string", format: "date-time", example: "2026-02-21 10:00:00", nullable: true),
         new OA\Property(property: "deleted_at", type: "string", format: "date-time", example: "2026-02-21 15:30:00", nullable: true)
     ]
@@ -37,6 +38,7 @@ class LeadResource extends JsonResource
             'telefone' => $this->telefone,
             'status' => $this->status,
             'observacoes' => $this->observacoes,
+            'data_aula_experimental' => $this->data_aula_experimental?->toDateString(),
             'created_at' => $this->created_at ? $this->created_at->toDateTimeString() : null,
             'deleted_at' => $this->deleted_at ? $this->deleted_at->toDateTimeString() : null,
         ];

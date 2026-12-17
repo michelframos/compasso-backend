@@ -4,6 +4,7 @@ namespace App\Modules\Comercial\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Comercial\Models\Lead;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use OpenApi\Attributes as OA;
@@ -34,7 +35,7 @@ class PublicLeadController extends Controller
             new OA\Response(response: 422, description: "Erro de validação")
         ]
     )]
-    public function store(Request $request)
+    public function store(Request $request, DispararNotificacaoEventoPort $notificacoes)
     {
         $validator = Validator::make($request->all(), [
             'nome' => 'required|string|max:100',
@@ -51,6 +52,9 @@ class PublicLeadController extends Controller
         }
 
         $lead = Lead::create($request->only(['nome', 'email', 'telefone', 'observacoes']));
+
+        $notificacoes->disparar(DispararNotificacaoEventoPort::LEAD_BOAS_VINDAS, $lead);
+        $notificacoes->disparar(DispararNotificacaoEventoPort::NOVO_LEAD_GESTOR, $lead);
 
         return response()->json([
             'message' => 'Lead capturado com sucesso!',

@@ -5,6 +5,7 @@ namespace App\Modules\Notificacoes\Jobs;
 use App\Modules\Core\Events\NotificacaoProcessada;
 use App\Modules\Core\Support\InstituicaoContext;
 use App\Modules\Notificacoes\Contracts\WhatsappGatewayInterface;
+use App\Modules\Notificacoes\Domain\MensagemNotificacao;
 use App\Modules\Notificacoes\Exceptions\WhatsappGatewayException;
 use App\Modules\Notificacoes\Models\ConfiguracaoWhatsapp;
 use App\Modules\Notificacoes\Models\NotificacaoDisparada;
@@ -23,11 +24,15 @@ class EnviarMensagemWhatsappJob implements ShouldQueue
     public int $tries = 3;
     public int $backoff = 60;
 
+    private readonly MensagemNotificacao $mensagem;
+
     public function __construct(
         private readonly int $notificacaoId,
         private readonly string $numero,
-        private readonly string $mensagem,
-    ) {}
+        MensagemNotificacao|string $mensagem,
+    ) {
+        $this->mensagem = is_string($mensagem) ? MensagemNotificacao::texto($mensagem) : $mensagem;
+    }
 
     public function handle(WhatsappGatewayInterface $whatsapp): void
     {
@@ -54,7 +59,7 @@ class EnviarMensagemWhatsappJob implements ShouldQueue
         }
 
         try {
-            $whatsapp->sendText($config->instance_name, $this->numero, $this->mensagem);
+            $whatsapp->sendTemplate($config->instance_name, $this->numero, $this->mensagem);
         } catch (WhatsappGatewayException $e) {
             $this->marcarErro($registro, 'Falha ao enviar pelo WhatsApp.');
             Log::error("Erro ao enviar WhatsApp #{$this->notificacaoId}: " . $e->getMessage());

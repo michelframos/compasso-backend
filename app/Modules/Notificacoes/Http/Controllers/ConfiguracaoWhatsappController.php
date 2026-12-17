@@ -45,6 +45,7 @@ class ConfiguracaoWhatsappController extends Controller
 
         if (!$config) {
             return response()->json([
+                'provedor' => ConfiguracaoWhatsapp::PROVEDOR_EVOLUTION,
                 'instance_name' => null,
                 'status' => WhatsappGatewayInterface::STATUS_DISCONNECTED,
                 'qr_code' => null,
@@ -62,6 +63,7 @@ class ConfiguracaoWhatsappController extends Controller
         }
 
         return response()->json([
+            'provedor' => $config->provedor,
             'instance_name' => $config->instance_name,
             'status' => $config->status,
             'qr_code' => null,

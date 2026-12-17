@@ -3,11 +3,14 @@
 namespace App\Modules\Bilheteria\UseCases;
 
 use App\Modules\Bilheteria\Models\Ingresso;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class MarcarCortesiaUseCase
 {
+    public function __construct(private readonly DispararNotificacaoEventoPort $notificacoes) {}
+
     public function execute(Ingresso $ingresso, array $dados = []): Ingresso
     {
         return DB::transaction(function () use ($ingresso, $dados) {
@@ -27,7 +30,12 @@ class MarcarCortesiaUseCase
                 'id_conta' => null,
                 'comprador_nome' => $dados['comprador_nome'] ?? $ingresso->comprador_nome,
                 'comprador_documento' => $dados['comprador_documento'] ?? $ingresso->comprador_documento,
+                'comprador_telefone' => $dados['comprador_telefone'] ?? $ingresso->comprador_telefone,
             ]);
+
+            if ($ingresso->comprador_telefone) {
+                $this->notificacoes->disparar(DispararNotificacaoEventoPort::INGRESSO_COMPRADO, $ingresso);
+            }
 
             return $ingresso->fresh(['espetaculo']);
         });

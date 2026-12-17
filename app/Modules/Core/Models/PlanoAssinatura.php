@@ -20,6 +20,8 @@ class PlanoAssinatura extends Model
         'preco_anual',
         'limite_alunos',
         'modulos',
+        'notificacoes',
+        'cota_whatsapp_diaria',
         'ativo',
     ];
 
@@ -30,6 +32,8 @@ class PlanoAssinatura extends Model
             'preco_anual' => 'decimal:2',
             'limite_alunos' => 'integer',
             'modulos' => 'array',
+            'notificacoes' => 'array',
+            'cota_whatsapp_diaria' => 'integer',
             'ativo' => 'boolean',
         ];
     }

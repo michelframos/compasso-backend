@@ -5,12 +5,16 @@ namespace App\Modules\Bilheteria\UseCases;
 use App\Modules\Bilheteria\Models\CupomIngresso;
 use App\Modules\Bilheteria\Models\Ingresso;
 use App\Modules\Core\Contracts\CriarCobrancaIngressoPort;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class VenderIngressoUseCase
 {
-    public function __construct(private readonly CriarCobrancaIngressoPort $cobrancaIngresso) {}
+    public function __construct(
+        private readonly CriarCobrancaIngressoPort $cobrancaIngresso,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
+    ) {}
 
     public function execute(Ingresso $ingresso, array $dados): Ingresso
     {
@@ -68,7 +72,12 @@ class VenderIngressoUseCase
                 'id_cupom' => $cupom?->id,
                 'comprador_nome' => $dados['comprador_nome'] ?? null,
                 'comprador_documento' => $dados['comprador_documento'] ?? null,
+                'comprador_telefone' => $dados['comprador_telefone'] ?? null,
             ]);
+
+            if ($ingresso->comprador_telefone) {
+                $this->notificacoes->disparar(DispararNotificacaoEventoPort::INGRESSO_COMPRADO, $ingresso);
+            }
 
             return $ingresso->fresh(['espetaculo', 'conta', 'cupom']);
         });

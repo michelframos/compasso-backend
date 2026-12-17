@@ -2,6 +2,7 @@
 
 namespace App\Modules\Notificacoes\Contracts;
 
+use App\Modules\Notificacoes\Domain\MensagemNotificacao;
 use App\Modules\Notificacoes\Exceptions\WhatsappGatewayException;
 
 interface WhatsappGatewayInterface
@@ -38,4 +39,11 @@ interface WhatsappGatewayInterface
      * @throws WhatsappGatewayException
      */
     public function sendText(string $instance, string $numero, string $texto): void;
+
+    /**
+     * Envia uma notificação da Central. Provedores sem templates aprovados enviam o texto renderizado.
+     *
+     * @throws WhatsappGatewayException
+     */
+    public function sendTemplate(string $instance, string $numero, MensagemNotificacao $mensagem): void;
 }
