@@ -14,6 +14,8 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
 {
     public function __construct(
         private readonly string $baseUrl,
+        private readonly ?string $apiKey = null,
+        private readonly int $timeout = 15,
     ) {}
 
     public function status(string $instance): string
@@ -35,7 +37,7 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
 
     public function connect(string $instance): ?string
     {
-        $response = $this->send(fn () => $this->http(15)->post($this->url('/api/instance/connect'), [
+        $response = $this->send(fn () => $this->http()->post($this->url('/api/instance/connect'), [
             'instance_name' => $instance,
         ]));
 
@@ -49,7 +51,7 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
             : $response->body();
 
         if ($this->instanciaJaExiste((string) $errorMessage)) {
-            $reconnect = $this->send(fn () => $this->http(15)->put($this->url("/api/instance/reconnect/{$instance}")));
+            $reconnect = $this->send(fn () => $this->http()->put($this->url("/api/instance/reconnect/{$instance}")));
 
             if ($reconnect->successful()) {
                 return $this->extrairQrCode($reconnect);
@@ -61,7 +63,7 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
 
     public function reconnect(string $instance): ?string
     {
-        $response = $this->send(fn () => $this->http(15)->put($this->url("/api/instance/reconnect/{$instance}")));
+        $response = $this->send(fn () => $this->http()->put($this->url("/api/instance/reconnect/{$instance}")));
 
         if (! $response->successful()) {
             throw new WhatsappGatewayException('Falha ao reconectar a instância.', $response->json());
@@ -81,7 +83,7 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
 
     public function sendText(string $instance, string $numero, string $texto): void
     {
-        $response = $this->send(fn () => $this->http(15)->post($this->url('/api/message/text'), [
+        $response = $this->send(fn () => $this->http()->post($this->url('/api/message/text'), [
             'instance_name' => $instance,
             'numbers' => [$numero],
             'text' => $texto,
@@ -97,9 +99,11 @@ class WhatsappHttpApiAdapter implements WhatsappGatewayInterface
         $this->sendText($instance, $numero, $mensagem->textoRenderizado);
     }
 
-    private function http(int $timeout): PendingRequest
+    private function http(?int $timeout = null): PendingRequest
     {
-        return Http::timeout($timeout);
+        $request = Http::acceptJson()->timeout($timeout ?? $this->timeout);
+
+        return $this->apiKey ? $request->withHeaders(['X-Api-Key' => $this->apiKey]) : $request;
     }
 
     private function url(string $path): string

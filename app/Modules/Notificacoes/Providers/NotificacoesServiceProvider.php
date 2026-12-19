@@ -57,7 +57,11 @@ class NotificacoesServiceProvider extends ServiceProvider
     {
         // Novos provedores (ex.: API oficial da Meta) entram aqui com seu próprio adapter.
         $this->app->bind(WhatsappGatewayInterface::class, fn () => match ((string) config('services.whatsapp.provedor', ConfiguracaoWhatsapp::PROVEDOR_EVOLUTION)) {
-            default => new WhatsappHttpApiAdapter((string) config('services.whatsapp.url')),
+            default => new WhatsappHttpApiAdapter(
+                (string) config('services.whatsapp.url'),
+                config('services.whatsapp.api_key'),
+                (int) config('services.whatsapp.timeout', 15),
+            ),
         });
 
         $this->app->tag([

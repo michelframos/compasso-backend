@@ -3,10 +3,10 @@
 namespace App\Modules\Notificacoes\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Core\Support\InstituicaoContext;
 use App\Modules\Notificacoes\Contracts\WhatsappGatewayInterface;
 use App\Modules\Notificacoes\Exceptions\WhatsappGatewayException;
 use App\Modules\Notificacoes\Models\ConfiguracaoWhatsapp;
-use Illuminate\Http\Request;
 
 class ConfiguracaoWhatsappController extends Controller
 {
@@ -74,11 +74,9 @@ class ConfiguracaoWhatsappController extends Controller
      * POST /api/whatsapp/connect
      * Cria/conecta instância e retorna QR Code.
      */
-    public function connect(Request $request)
+    public function connect()
     {
-        $instanceName = $request->validate([
-            'instance_name' => 'required|string|max:100',
-        ])['instance_name'];
+        $instanceName = ConfiguracaoWhatsapp::nomeInstancia(InstituicaoContext::id());
 
         try {
             $qrCode = $this->whatsapp->connect($instanceName);

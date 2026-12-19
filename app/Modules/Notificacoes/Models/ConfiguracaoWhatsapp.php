@@ -24,4 +24,10 @@ class ConfiguracaoWhatsapp extends Model
     protected $attributes = [
         'provedor' => self::PROVEDOR_EVOLUTION,
     ];
+
+    /** Definido pelo servidor: o cliente nunca escolhe o nome, senão uma escola poderia usar a instância de outra. */
+    public static function nomeInstancia(int $idInstituicao): string
+    {
+        return 'escola-'.$idInstituicao;
+    }
 }
