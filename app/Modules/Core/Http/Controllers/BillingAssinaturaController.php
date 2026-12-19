@@ -29,6 +29,7 @@ use App\Modules\Core\UseCases\Assinatura\SimularMudancaPlanoUseCase;
 use App\Modules\Core\UseCases\Assinatura\SyncAssinaturaCobrancaUseCase;
 use App\Modules\Core\UseCases\Assinatura\SyncSubcontaEscolaUseCase;
 use App\Modules\Core\UseCases\Assinatura\ValidarCupomAssinaturaUseCase;
+use App\Modules\Notificacoes\Services\NotificacoesForaDoPlanoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -424,6 +425,7 @@ class BillingAssinaturaController extends Controller
             'dias_credito' => $s['dias_credito'],
             'vencimento_ajuste' => $s['vencimento_ajuste'],
             'proxima_cobranca' => $s['proxima_cobranca'],
+            'notificacoes_fora_do_novo_plano' => app(NotificacoesForaDoPlanoService::class)->para($s['plano']),
         ];
     }
 

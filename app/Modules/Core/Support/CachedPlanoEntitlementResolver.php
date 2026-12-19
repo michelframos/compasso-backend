@@ -28,7 +28,7 @@ class CachedPlanoEntitlementResolver implements PlanoEntitlementResolverInterfac
     {
         $versao = $updatedAt ? Carbon::parse($updatedAt)->getTimestamp() : 0;
 
-        return "entitlements:v3:{$instituicaoId}:{$versao}:{$maxAlunosSemPlanoPago}";
+        return "entitlements:v4:{$instituicaoId}:{$versao}:{$maxAlunosSemPlanoPago}";
     }
 
     public function resolve(Instituicao $instituicao): array
@@ -66,6 +66,16 @@ class CachedPlanoEntitlementResolver implements PlanoEntitlementResolverInterfac
     public function limiteAlunos(Instituicao $instituicao): ?int
     {
         return $this->resolve($instituicao)['limite_alunos'];
+    }
+
+    public function notificacoesPermitidas(Instituicao $instituicao): ?array
+    {
+        return $this->resolve($instituicao)['notificacoes'];
+    }
+
+    public function cotaWhatsappDiaria(Instituicao $instituicao): int
+    {
+        return $this->resolve($instituicao)['cota_whatsapp_diaria'];
     }
 
     public function permiteModulo(Instituicao $instituicao, string $modulo): bool

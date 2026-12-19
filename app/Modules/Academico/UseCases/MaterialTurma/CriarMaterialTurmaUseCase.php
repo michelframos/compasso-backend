@@ -4,11 +4,15 @@ namespace App\Modules\Academico\UseCases\MaterialTurma;
 
 use App\Modules\Academico\Models\MaterialTurma;
 use App\Modules\Academico\Services\MaterialTurmaArquivoService;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Http\UploadedFile;
 
 class CriarMaterialTurmaUseCase
 {
-    public function __construct(private readonly MaterialTurmaArquivoService $arquivos) {}
+    public function __construct(
+        private readonly MaterialTurmaArquivoService $arquivos,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
+    ) {}
 
     /**
      * Quando arquivo e link são enviados juntos, o arquivo prevalece.
@@ -23,6 +27,12 @@ class CriarMaterialTurmaUseCase
             $dados = [...$dados, ...$this->arquivos->armazenar($arquivo, (int) $dados['id_turma']), 'link' => null];
         }
 
-        return MaterialTurma::create($dados);
+        $material = MaterialTurma::create($dados);
+
+        if ($material->publico) {
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::MATERIAL_PUBLICADO, $material);
+        }
+
+        return $material;
     }
 }

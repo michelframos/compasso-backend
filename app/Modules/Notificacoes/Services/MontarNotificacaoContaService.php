@@ -6,12 +6,14 @@ use App\Modules\Core\Domain\Notificacoes\Notificacao;
 use App\Modules\Core\Domain\Notificacoes\NotificacaoConta;
 use App\Modules\Core\Support\NumeroWhatsapp;
 use App\Modules\Financeiro\Models\Conta;
+use App\Modules\Notificacoes\Catalogo\Tipos\Financeiro\ContaAtraso;
 use App\Modules\Notificacoes\Models\ConfiguracaoNotificacao;
 use Carbon\Carbon;
 
+/** Envio avulso de uma conta (botão "notificar" do Financeiro), usando o texto do aviso de atraso da Central. */
 class MontarNotificacaoContaService
 {
-    public const TEMPLATE_PADRAO_ATRASO = 'Olá {nome}. Identificamos um atraso de {dias_atraso} dias na sua parcela de {valor} com vencimento em {vencimento}.';
+    public const TEMPLATE_PADRAO_ATRASO = 'Olá {nome}. Identificamos um atraso de {dias_atraso} dias na parcela de {valor} com vencimento em {vencimento}.';
 
     public function montar(Conta $conta, string $canal): NotificacaoConta
     {
@@ -56,43 +58,44 @@ class MontarNotificacaoContaService
         );
     }
 
+    /** Prefere a notificação de atraso ativa; sem nenhuma cadastrada, cria uma inativa para registrar o histórico. */
     private function configuracaoAtraso(): ConfiguracaoNotificacao
     {
-        return ConfiguracaoNotificacao::firstOrCreate(
-            [
-                'modulo' => 'contas_a_receber',
-                'tipo' => 'atraso',
-            ],
-            [
-                'ativo' => false,
-                'dias_antecedencia' => 1,
-                'intervalo_repeticao' => 1,
-                'max_repeticoes' => null,
-                'template_mensagem' => self::TEMPLATE_PADRAO_ATRASO,
-                'horario_envio' => '08:00',
-            ]
-        );
+        return $this->configuracaoExistente() ?? ConfiguracaoNotificacao::create([
+            'chave_tipo' => 'conta_atraso',
+            'nome' => 'Aviso de atraso',
+            'ativo' => false,
+            'dias_antecedencia' => 1,
+            'intervalo_repeticao' => 1,
+            'max_repeticoes' => null,
+            'publico' => [ContaAtraso::PUBLICO_RESPONSAVEIS],
+            'template_mensagem' => self::TEMPLATE_PADRAO_ATRASO,
+            'horario_envio' => '08:00',
+        ]);
+    }
+
+    private function configuracaoExistente(): ?ConfiguracaoNotificacao
+    {
+        return ConfiguracaoNotificacao::query()
+            ->where('chave_tipo', 'conta_atraso')
+            ->orderByDesc('ativo')
+            ->orderBy('id')
+            ->first();
     }
 
     private function renderizarMensagem(Conta $conta, string $nome): string
     {
-        $config = ConfiguracaoNotificacao::where('modulo', 'contas_a_receber')
-            ->where('tipo', 'atraso')
-            ->first();
-
-        $template = trim((string) ($config?->template_mensagem ?: '')) ?: self::TEMPLATE_PADRAO_ATRASO;
+        $template = trim((string) ($this->configuracaoExistente()?->template_mensagem ?: '')) ?: self::TEMPLATE_PADRAO_ATRASO;
         $vencimento = Carbon::parse($conta->data_vencimento);
-        $diasAtraso = max(0, (int) $vencimento->diffInDays(Carbon::today()));
+        $conta->loadMissing('pagamentos');
 
-        return str_replace(
-            ['{nome}', '{valor}', '{vencimento}', '{dias_atraso}'],
-            [
-                $nome,
-                'R$ '.number_format((float) $conta->valor, 2, ',', '.'),
-                $vencimento->format('d/m/Y'),
-                (string) $diasAtraso,
-            ],
-            $template
-        );
+        return TemplateNotificacao::renderizar($template, [
+            'nome' => $nome,
+            'aluno' => (string) ($conta->aluno?->usuario?->nome ?? ''),
+            'valor' => 'R$ '.number_format((float) $conta->saldoDevedor(), 2, ',', '.'),
+            'vencimento' => $vencimento->format('d/m/Y'),
+            'dias_atraso' => (string) max(0, (int) $vencimento->diffInDays(Carbon::today())),
+            'descricao' => (string) $conta->descricao,
+        ]);
     }
 }

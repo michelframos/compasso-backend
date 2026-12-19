@@ -32,7 +32,7 @@ class NotificacaoDisparada extends Model
 
     public function configuracaoNotificacao()
     {
-        return $this->belongsTo(ConfiguracaoNotificacao::class, 'configuracao_notificacao_id');
+        return $this->belongsTo(ConfiguracaoNotificacao::class, 'configuracao_notificacao_id')->withTrashed();
     }
 
     public function referencia()

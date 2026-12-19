@@ -25,7 +25,7 @@ class WhatsappNotificationStrategy implements NotificationStrategyInterface
 
         $configWhatsapp = ConfiguracaoWhatsapp::first();
         if (! $configWhatsapp || $configWhatsapp->status !== WhatsappGatewayInterface::STATUS_CONNECTED) {
-            return ResultadoEnvio::rejeitado('WhatsApp não está conectado. Conecte em Configurações antes de enviar.');
+            return ResultadoEnvio::rejeitado('WhatsApp não está conectado. Conecte na Central de Notificações antes de enviar.');
         }
 
         $registro = NotificacaoDisparada::create([

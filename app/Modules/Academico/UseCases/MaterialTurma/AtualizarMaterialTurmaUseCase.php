@@ -4,15 +4,20 @@ namespace App\Modules\Academico\UseCases\MaterialTurma;
 
 use App\Modules\Academico\Models\MaterialTurma;
 use App\Modules\Academico\Services\MaterialTurmaArquivoService;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 class AtualizarMaterialTurmaUseCase
 {
-    public function __construct(private readonly MaterialTurmaArquivoService $arquivos) {}
+    public function __construct(
+        private readonly MaterialTurmaArquivoService $arquivos,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
+    ) {}
 
     /**
      * Um novo arquivo substitui o link e um novo link substitui o arquivo; o material nunca fica sem nenhum dos dois.
+     * Os alunos só são avisados quando um material privado passa a ser público.
      *
      * @param  array{titulo?: string, descricao?: ?string, link?: ?string, publico?: bool}  $dados
      */
@@ -30,7 +35,12 @@ class AtualizarMaterialTurmaUseCase
             throw ValidationException::withMessages(['link' => 'Informe um link ou envie um arquivo.']);
         }
 
+        $eraPublico = (bool) $material->publico;
         $material->update($dados);
+
+        if (! $eraPublico && $material->publico) {
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::MATERIAL_PUBLICADO, $material);
+        }
 
         return $material->refresh();
     }

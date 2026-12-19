@@ -73,7 +73,9 @@ class NotificacoesInstituicaoScopedTest extends TestCase
 
         InstituicaoContext::setFromModel($default);
         ConfiguracaoNotificacao::create([
-            'modulo' => 'agendamentos',
+            'chave_tipo' => 'aula_lembrete',
+            'nome' => 'Lembrete Default',
+            'publico' => ['aluno'],
             'ativo' => true,
             'dias_antecedencia' => 1,
             'intervalo_repeticao' => 1,
@@ -84,7 +86,9 @@ class NotificacoesInstituicaoScopedTest extends TestCase
 
         InstituicaoContext::setFromModel($outra);
         ConfiguracaoNotificacao::create([
-            'modulo' => 'agendamentos',
+            'chave_tipo' => 'aula_lembrete',
+            'nome' => 'Lembrete Outra',
+            'publico' => ['aluno'],
             'ativo' => true,
             'dias_antecedencia' => 2,
             'intervalo_repeticao' => 1,
@@ -97,11 +101,11 @@ class NotificacoesInstituicaoScopedTest extends TestCase
 
         $response = $this->withToken($token)
             ->withHeader('X-Tenant-Slug', 'default')
-            ->getJson('/api/notificacoes/config');
+            ->getJson('/api/notificacoes/configuracoes');
 
         $response->assertOk();
 
-        $templates = collect($response->json())->pluck('template_mensagem');
+        $templates = collect($response->json('data'))->pluck('template_mensagem');
         $this->assertTrue($templates->contains('Default'));
         $this->assertFalse($templates->contains('Outra'));
     }

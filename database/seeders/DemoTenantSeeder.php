@@ -234,7 +234,7 @@ class DemoTenantSeeder extends Seeder
         Contrato::query()->forceDelete();
         CategoriaConta::query()->forceDelete();
         ConfiguracaoPix::query()->delete();
-        ConfiguracaoNotificacao::query()->delete();
+        ConfiguracaoNotificacao::query()->withTrashed()->forceDelete();
         ConfiguracaoWhatsapp::query()->delete();
         Nivel::query()->forceDelete();
         Curso::query()->forceDelete();
@@ -652,11 +652,12 @@ class DemoTenantSeeder extends Seeder
         ConfiguracaoNotificacao::query()->updateOrCreate(
             [
                 'id_instituicao' => InstituicaoContext::id(),
-                'modulo' => 'agendamentos',
-                'tipo' => null,
+                'chave_tipo' => 'aula_lembrete',
             ],
             [
+                'nome' => 'Lembrete de aula',
                 'ativo' => true,
+                'publico' => ['aluno'],
                 'dias_antecedencia' => 1,
                 'intervalo_repeticao' => 1,
                 'max_repeticoes' => 2,
@@ -669,10 +670,11 @@ class DemoTenantSeeder extends Seeder
             ConfiguracaoNotificacao::query()->updateOrCreate(
                 [
                     'id_instituicao' => InstituicaoContext::id(),
-                    'modulo' => 'contas_a_receber',
-                    'tipo' => 'vencimento',
+                    'chave_tipo' => 'conta_vencimento',
                 ],
                 [
+                    'nome' => 'Aviso de vencimento',
+                    'publico' => ['responsaveis'],
                     'ativo' => true,
                     'dias_antecedencia' => 3,
                     'intervalo_repeticao' => 1,
@@ -685,10 +687,11 @@ class DemoTenantSeeder extends Seeder
             ConfiguracaoNotificacao::query()->updateOrCreate(
                 [
                     'id_instituicao' => InstituicaoContext::id(),
-                    'modulo' => 'contas_a_receber',
-                    'tipo' => 'atraso',
+                    'chave_tipo' => 'conta_atraso',
                 ],
                 [
+                    'nome' => 'Aviso de atraso',
+                    'publico' => ['responsaveis'],
                     'ativo' => true,
                     'dias_antecedencia' => 1,
                     'intervalo_repeticao' => 3,

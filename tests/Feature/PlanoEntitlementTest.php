@@ -275,7 +275,54 @@ class PlanoEntitlementTest extends TestCase
             ->assertJsonPath('data.0.features.0', 'Até 40 alunos')
             ->assertJsonPath('data.0.features.1', 'Financeiro')
             ->assertJsonPath('data.0.features.2', 'Leads')
-            ->assertJsonPath('data.0.features.3', 'Suporte por e-mail');
+            ->assertJsonPath('data.0.features.3', 'Suporte por e-mail')
+            ->assertJsonPath('data.0.notificacoes', [])
+            ->assertJsonCount(4, 'data.0.features');
+    }
+
+    public function test_public_planos_expoe_notificacoes_entregues_e_cota_do_plano(): void
+    {
+        PlanoAssinatura::query()->create([
+            'slug' => 'com-notificacoes',
+            'nome' => 'Com Notificações',
+            'preco_mensal' => 80,
+            'limite_alunos' => 40,
+            'modulos' => ['leads'],
+            // conta_vencimento exige o módulo financeiro, que o plano não tem: não conta.
+            'notificacoes' => ['aula_lembrete', 'conta_vencimento', 'lead_boas_vindas'],
+            'cota_whatsapp_diaria' => 1500,
+            'ativo' => true,
+        ]);
+
+        $this->getJson('/api/public/planos')
+            ->assertOk()
+            ->assertJsonPath('data.0.cota_whatsapp_diaria', 1500)
+            ->assertJsonCount(2, 'data.0.notificacoes')
+            ->assertJsonPath('data.0.notificacoes.0.chave', 'aula_lembrete')
+            ->assertJsonPath('data.0.notificacoes.0.categoria_rotulo', 'Acadêmico')
+            ->assertJsonPath('data.0.notificacoes.1.chave', 'lead_boas_vindas')
+            ->assertJsonPath('data.0.notificacoes.1.categoria_rotulo', 'Comercial e relacionamento')
+            ->assertJsonPath('data.0.features.2', '2 notificações automáticas por WhatsApp')
+            ->assertJsonPath('data.0.features.3', 'Até 1.500 mensagens de WhatsApp por dia');
+    }
+
+    public function test_public_planos_usa_cota_padrao_quando_o_plano_nao_define(): void
+    {
+        config(['services.whatsapp.cota_diaria' => 700]);
+        PlanoAssinatura::query()->create([
+            'slug' => 'sem-cota',
+            'nome' => 'Sem Cota',
+            'preco_mensal' => 80,
+            'modulos' => [],
+            'notificacoes' => ['aula_lembrete'],
+            'ativo' => true,
+        ]);
+
+        $this->getJson('/api/public/planos')
+            ->assertOk()
+            ->assertJsonPath('data.0.cota_whatsapp_diaria', 700)
+            ->assertJsonFragment(['1 notificação automática por WhatsApp'])
+            ->assertJsonFragment(['Até 700 mensagens de WhatsApp por dia']);
     }
 
     private function criarInstituicaoComPlano(array $modulos): array

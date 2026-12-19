@@ -63,7 +63,7 @@ class ContaNotificacaoControllerTest extends TestCase
             ->assertJsonPath('canal', 'email')
             ->assertJsonPath('destino', 'maria@aluna.test')
             ->assertJsonPath('destinatario', 'Maria Aluna')
-            ->assertJsonPath('mensagem', 'Olá Maria Aluna. Identificamos um atraso de 5 dias na sua parcela de R$ 150,00 com vencimento em '.now()->subDays(5)->format('d/m/Y').'.');
+            ->assertJsonPath('mensagem', 'Olá Maria Aluna. Identificamos um atraso de 5 dias na parcela de R$ 150,00 com vencimento em '.now()->subDays(5)->format('d/m/Y').'.');
     }
 
     public function test_preview_whatsapp_formata_numero_com_ddi(): void
@@ -96,7 +96,7 @@ class ContaNotificacaoControllerTest extends TestCase
                 'mensagem' => 'Teste',
             ])
             ->assertStatus(422)
-            ->assertJsonPath('message', 'WhatsApp não está conectado. Conecte em Configurações antes de enviar.');
+            ->assertJsonPath('message', 'WhatsApp não está conectado. Conecte na Central de Notificações antes de enviar.');
 
         Queue::assertNothingPushed();
     }

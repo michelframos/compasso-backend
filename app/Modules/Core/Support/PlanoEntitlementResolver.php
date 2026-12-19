@@ -45,7 +45,7 @@ class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
     }
 
     /**
-     * @return array{modulos: list<string>, modulos_contratados: list<string>, limite_alunos: int|null, em_trial: bool}
+     * @return array{modulos: list<string>, modulos_contratados: list<string>, limite_alunos: int|null, em_trial: bool, notificacoes: list<string>|null, cota_whatsapp_diaria: int}
      */
     public function resolve(Instituicao $instituicao): array
     {
@@ -59,10 +59,12 @@ class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
     }
 
     /**
-     * @return array{modulos_contratados: list<string>, limite_alunos: int|null, em_trial: bool}
+     * @return array{modulos_contratados: list<string>, limite_alunos: int|null, em_trial: bool, notificacoes: list<string>|null, cota_whatsapp_diaria: int}
      */
     private function resolveContratados(Instituicao $instituicao): array
     {
+        $cotaPadrao = (int) config('services.whatsapp.cota_diaria', 1000);
+
         if ($this->subscriptionGuard->temPlanoPago($instituicao)) {
             $instituicao->loadMissing('planoAssinatura');
             $plano = $instituicao->planoAssinatura;
@@ -72,6 +74,8 @@ class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
                     'modulos_contratados' => $this->normalizeModulos($plano->modulos),
                     'limite_alunos' => $plano->limite_alunos,
                     'em_trial' => false,
+                    'notificacoes' => array_values(array_map('strval', $plano->notificacoes ?? [])),
+                    'cota_whatsapp_diaria' => $plano->cota_whatsapp_diaria ?? $cotaPadrao,
                 ];
             }
         }
@@ -83,6 +87,8 @@ class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
                 'modulos_contratados' => $this->catalogKeys(),
                 'limite_alunos' => $limiteGratuidade,
                 'em_trial' => $this->subscriptionGuard->emTrial($instituicao),
+                'notificacoes' => null,
+                'cota_whatsapp_diaria' => (int) config('platform.cota_whatsapp_gratuidade', 100),
             ];
         }
 
@@ -92,7 +98,24 @@ class PlanoEntitlementResolver implements PlanoEntitlementResolverInterface
             'modulos_contratados' => [],
             'limite_alunos' => $instituicao->planoAssinatura?->limite_alunos ?? $limiteGratuidade,
             'em_trial' => false,
+            'notificacoes' => [],
+            'cota_whatsapp_diaria' => 0,
         ];
+    }
+
+    /**
+     * Chaves dos tipos de notificação incluídos no plano (null = todos, durante a gratuidade).
+     *
+     * @return list<string>|null
+     */
+    public function notificacoesPermitidas(Instituicao $instituicao): ?array
+    {
+        return $this->resolve($instituicao)['notificacoes'];
+    }
+
+    public function cotaWhatsappDiaria(Instituicao $instituicao): int
+    {
+        return $this->resolve($instituicao)['cota_whatsapp_diaria'];
     }
 
     /**

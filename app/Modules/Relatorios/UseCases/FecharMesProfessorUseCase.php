@@ -2,6 +2,7 @@
 
 namespace App\Modules\Relatorios\UseCases;
 
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Contracts\GerarPagamentoProfessorPort;
 use App\Modules\Core\Contracts\PlanoEntitlementResolverInterface;
 use App\Modules\Core\Models\User;
@@ -26,6 +27,7 @@ class FecharMesProfessorUseCase
         private readonly ExtratoProfessorService $extratos,
         private readonly GerarPagamentoProfessorPort $pagamentos,
         private readonly PlanoEntitlementResolverInterface $entitlements,
+        private readonly DispararNotificacaoEventoPort $notificacoes,
     ) {
     }
 
@@ -45,7 +47,7 @@ class FecharMesProfessorUseCase
             $calculo = $this->extratos->calcular($professor, $competencia);
             $resumo = $calculo['resumo'];
 
-            return FechamentoProfessor::create([
+            $fechamento = FechamentoProfessor::create([
                 'id_professor' => $professor->id,
                 'ano' => $competencia->ano,
                 'mes' => $competencia->mes,
@@ -59,6 +61,10 @@ class FecharMesProfessorUseCase
                 'id_usuario' => $usuario->id,
                 'fechado_em' => now(),
             ]);
+
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::FECHAMENTO_PROFESSOR, $fechamento);
+
+            return $fechamento;
         });
     }
 

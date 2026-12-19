@@ -4,12 +4,15 @@ namespace App\Modules\Academico\UseCases\JustificativaFalta;
 
 use App\Modules\Academico\Models\AulaPresenca;
 use App\Modules\Academico\Models\JustificativaFalta;
+use App\Modules\Core\Contracts\DispararNotificacaoEventoPort;
 use App\Modules\Core\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DecidirJustificativaUseCase
 {
+    public function __construct(private readonly DispararNotificacaoEventoPort $notificacoes) {}
+
     /** @param  array{decisao: string}  $dados */
     public function execute(JustificativaFalta $justificativa, array $dados, User $decisor): JustificativaFalta
     {
@@ -32,6 +35,8 @@ class DecidirJustificativaUseCase
                 'id_usuario_decisor' => $decisor->id,
                 'decidido_em' => now(),
             ]);
+
+            $this->notificacoes->disparar(DispararNotificacaoEventoPort::JUSTIFICATIVA_DECIDIDA, $justificativa);
 
             return $justificativa->fresh(['aluno.usuario', 'aula.turma']);
         });

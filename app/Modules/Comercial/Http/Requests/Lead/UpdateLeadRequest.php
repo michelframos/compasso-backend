@@ -40,6 +40,7 @@ class UpdateLeadRequest extends FormRequest
             'telefone' => ['nullable', 'string', 'max:20'],
             'status' => ['nullable', 'in:novo,contatado,matriculado,perdido'],
             'observacoes' => ['nullable', 'string'],
+            'data_aula_experimental' => ['nullable', 'date'],
         ];
     }
 }

@@ -49,6 +49,7 @@ class CancelarVendaIngressoUseCase
                 'id_cupom' => null,
                 'comprador_nome' => null,
                 'comprador_documento' => null,
+                'comprador_telefone' => null,
             ]);
 
             return $ingresso->fresh(['espetaculo']);

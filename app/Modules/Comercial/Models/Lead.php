@@ -10,5 +10,9 @@ class Lead extends Model
 {
     use PertenceAInstituicao, SoftDeletes;
 
-    protected $fillable = ['id_instituicao', 'nome', 'email', 'telefone', 'status', 'observacoes'];
+    protected $fillable = ['id_instituicao', 'nome', 'email', 'telefone', 'status', 'observacoes', 'data_aula_experimental'];
+
+    protected $casts = [
+        'data_aula_experimental' => 'date',
+    ];
 }

@@ -70,9 +70,43 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
             ->getJson('/api/whatsapp/config')
             ->assertOk()
             ->assertJsonPath('instance_name', 'escola')
-            ->assertJsonPath('status', 'connected');
+            ->assertJsonPath('status', 'connected')
+            ->assertJsonPath('provedor', 'evolution');
 
         $this->assertSame('connected', $config->fresh()->status);
+    }
+
+    public function test_envia_a_chave_da_api_no_header_quando_configurada(): void
+    {
+        config(['services.whatsapp.api_key' => 'chave-do-compasso']);
+        $this->criarConfig('pending');
+
+        Http::fake([
+            self::API.'/api/instance/status/escola' => Http::response(['instance' => ['state' => 'open']]),
+        ]);
+
+        $this->comoUsuario($this->admin, $this->instituicao)
+            ->getJson('/api/whatsapp/config')
+            ->assertOk();
+
+        Http::assertSent(fn (Request $r) => $r->hasHeader('X-Api-Key', 'chave-do-compasso')
+            && $r->hasHeader('Accept', 'application/json'));
+    }
+
+    public function test_sem_chave_configurada_nao_envia_o_header(): void
+    {
+        config(['services.whatsapp.api_key' => null]);
+        $this->criarConfig('pending');
+
+        Http::fake([
+            self::API.'/api/instance/status/escola' => Http::response(['instance' => ['state' => 'open']]),
+        ]);
+
+        $this->comoUsuario($this->admin, $this->instituicao)
+            ->getJson('/api/whatsapp/config')
+            ->assertOk();
+
+        Http::assertSent(fn (Request $r) => ! $r->hasHeader('X-Api-Key'));
     }
 
     public function test_show_com_api_offline_retorna_status_salvo(): void
@@ -93,31 +127,64 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
             self::API.'/api/instance/connect' => Http::response(['qrcode' => ['base64' => 'QR123']]),
         ]);
 
+        $nome = 'escola-'.$this->instituicao->id;
+
         $this->comoUsuario($this->admin, $this->instituicao)
-            ->postJson('/api/whatsapp/connect', ['instance_name' => 'escola'])
+            ->postJson('/api/whatsapp/connect')
             ->assertOk()
+            ->assertJsonPath('instance_name', $nome)
             ->assertJsonPath('status', 'pending')
             ->assertJsonPath('qr_code', 'QR123');
 
         Http::assertSent(fn (Request $r) => $r->url() === self::API.'/api/instance/connect'
-            && $r['instance_name'] === 'escola');
+            && $r['instance_name'] === $nome);
 
         $this->assertDatabaseHas('configuracoes_whatsapp', [
-            'instance_name' => 'escola',
+            'instance_name' => $nome,
             'status' => 'pending',
             'id_instituicao' => $this->instituicao->id,
         ]);
+    }
+
+    public function test_connect_ignora_nome_de_instancia_enviado_pelo_cliente(): void
+    {
+        Http::fake([
+            self::API.'/api/instance/connect' => Http::response(['qrcode' => ['base64' => 'QR123']]),
+        ]);
+
+        $this->comoUsuario($this->admin, $this->instituicao)
+            ->postJson('/api/whatsapp/connect', ['instance_name' => 'escola-'.($this->instituicao->id + 1)])
+            ->assertOk()
+            ->assertJsonPath('instance_name', 'escola-'.$this->instituicao->id);
+
+        Http::assertSent(fn (Request $r) => $r['instance_name'] === 'escola-'.$this->instituicao->id);
+    }
+
+    public function test_connect_com_configuracao_antiga_passa_a_usar_o_nome_da_escola(): void
+    {
+        $config = $this->criarConfig('disconnected');
+
+        Http::fake([
+            self::API.'/api/instance/connect' => Http::response(['qrcode' => ['base64' => 'QR123']]),
+        ]);
+
+        $this->comoUsuario($this->admin, $this->instituicao)
+            ->postJson('/api/whatsapp/connect')
+            ->assertOk();
+
+        $this->assertSame('escola-'.$this->instituicao->id, $config->fresh()->instance_name);
+        $this->assertDatabaseCount('configuracoes_whatsapp', 1);
     }
 
     public function test_connect_com_instancia_existente_faz_reconnect(): void
     {
         Http::fake([
             self::API.'/api/instance/connect' => Http::response(['message' => 'This name is already in use'], 403),
-            self::API.'/api/instance/reconnect/escola' => Http::response(['base64' => 'QR-RECONNECT']),
+            self::API.'/api/instance/reconnect/escola-'.$this->instituicao->id => Http::response(['base64' => 'QR-RECONNECT']),
         ]);
 
         $this->comoUsuario($this->admin, $this->instituicao)
-            ->postJson('/api/whatsapp/connect', ['instance_name' => 'escola'])
+            ->postJson('/api/whatsapp/connect')
             ->assertOk()
             ->assertJsonPath('qr_code', 'QR-RECONNECT');
     }
@@ -127,7 +194,7 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
         Http::fake(fn () => throw new ConnectionException('offline'));
 
         $this->comoUsuario($this->admin, $this->instituicao)
-            ->postJson('/api/whatsapp/connect', ['instance_name' => 'escola'])
+            ->postJson('/api/whatsapp/connect')
             ->assertStatus(422)
             ->assertJsonPath('message', 'Erro ao conectar com a API do WhatsApp.');
 
@@ -141,7 +208,7 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
         ]);
 
         $this->comoUsuario($this->admin, $this->instituicao)
-            ->postJson('/api/whatsapp/connect', ['instance_name' => 'escola'])
+            ->postJson('/api/whatsapp/connect')
             ->assertStatus(422)
             ->assertJsonPath('error', 'Falha geral');
     }
@@ -188,8 +255,9 @@ class ConfiguracaoWhatsappControllerTest extends TestCase
     {
         return $this->naInstituicao($this->instituicao, function (): NotificacaoDisparada {
             $config = ConfiguracaoNotificacao::create([
-                'modulo' => 'contas_a_receber',
-                'tipo' => 'atraso',
+                'chave_tipo' => 'conta_atraso',
+                'nome' => 'Aviso de atraso',
+                'publico' => ['responsaveis'],
                 'ativo' => true,
                 'dias_antecedencia' => 1,
                 'intervalo_repeticao' => 1,

@@ -6,6 +6,7 @@ use App\Modules\Core\Contracts\EnviarAvisoTurmaPort;
 use App\Modules\Core\Support\InstituicaoContext;
 use App\Modules\Notificacoes\Contracts\WhatsappGatewayInterface;
 use App\Modules\Notificacoes\Jobs\EnviarAvisoTurmaJob;
+use App\Modules\Notificacoes\Models\ConfiguracaoNotificacao;
 use App\Modules\Notificacoes\Models\ConfiguracaoWhatsapp;
 
 class EnviarAvisoTurmaAdapter implements EnviarAvisoTurmaPort
@@ -14,7 +15,8 @@ class EnviarAvisoTurmaAdapter implements EnviarAvisoTurmaPort
     {
         return [
             self::EMAIL => true,
-            self::WHATSAPP => ConfiguracaoWhatsapp::first()?->status === WhatsappGatewayInterface::STATUS_CONNECTED,
+            self::WHATSAPP => ConfiguracaoWhatsapp::first()?->status === WhatsappGatewayInterface::STATUS_CONNECTED
+                && $this->whatsappLiberadoNaCentral(),
         ];
     }
 
@@ -25,5 +27,13 @@ class EnviarAvisoTurmaAdapter implements EnviarAvisoTurmaPort
         }
 
         EnviarAvisoTurmaJob::dispatch((int) InstituicaoContext::id(), $mensagens);
+    }
+
+    /** Sem "avisos de turma por WhatsApp" na Central o canal segue liberado; incluída, vale se alguma estiver ativa. */
+    private function whatsappLiberadoNaCentral(): bool
+    {
+        $ativos = ConfiguracaoNotificacao::query()->where('chave_tipo', 'aviso_turma')->pluck('ativo');
+
+        return $ativos->isEmpty() || $ativos->contains(true);
     }
 }

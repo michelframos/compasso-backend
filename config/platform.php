@@ -27,6 +27,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Mensagens de WhatsApp por dia na gratuidade
+    |--------------------------------------------------------------------------
+    |
+    | Nos planos pagos a cota vem de planos_assinatura.cota_whatsapp_diaria
+    | (vazio = services.whatsapp.cota_diaria).
+    |
+    */
+
+    'cota_whatsapp_gratuidade' => (int) env('PLATFORM_COTA_WHATSAPP_GRATUIDADE', 100),
+
+    /*
+    |--------------------------------------------------------------------------
     | Módulos do app (entitlements por plano)
     |--------------------------------------------------------------------------
     |

@@ -19,6 +19,10 @@ class UpdatePlatformPlanoAssinaturaUseCase
             $data['modulos'] = $this->entitlements->normalizeModulos($data['modulos']);
         }
 
+        if (array_key_exists('notificacoes', $data)) {
+            $data['notificacoes'] = array_values(array_unique($data['notificacoes'] ?? []));
+        }
+
         return $this->planos->update($plano, $data);
     }
 }

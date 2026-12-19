@@ -2,7 +2,9 @@
 
 namespace App\Modules\Core\Http\Requests\Platform;
 
+use App\Modules\Notificacoes\Catalogo\CatalogoTiposNotificacao;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 #[OA\Schema(
@@ -21,6 +23,13 @@ use OpenApi\Attributes as OA;
             items: new OA\Items(type: 'string'),
             example: ['leads', 'financeiro']
         ),
+        new OA\Property(
+            property: 'notificacoes',
+            type: 'array',
+            items: new OA\Items(type: 'string'),
+            example: ['conta_vencimento', 'aula_lembrete']
+        ),
+        new OA\Property(property: 'cota_whatsapp_diaria', type: 'integer', nullable: true, example: 500),
         new OA\Property(property: 'ativo', type: 'boolean', example: true),
     ]
 )]
@@ -54,6 +63,9 @@ class StorePlatformPlanoAssinaturaRequest extends FormRequest
             'limite_alunos' => ['nullable', 'integer', 'min:1'],
             'modulos' => ['nullable', 'array'],
             'modulos.*' => ['string', 'in:'.implode(',', $modulosKeys)],
+            'notificacoes' => ['nullable', 'array'],
+            'notificacoes.*' => ['string', Rule::in(app(CatalogoTiposNotificacao::class)->chaves())],
+            'cota_whatsapp_diaria' => ['nullable', 'integer', 'min:0'],
             'ativo' => ['nullable', 'boolean'],
         ];
     }
